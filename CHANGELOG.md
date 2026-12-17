@@ -1,0 +1,3 @@
+# Changelog
+
+- 2026-12-18 สร้าง repo: เว็บเริ่มต้น 4 ภาษา, กฎ AI, CI, auto-merge, GitHub Pages
