@@ -1,30 +1,12 @@
 import { useRef, useState, type CSSProperties } from "react";
 import type { Ctx } from "./App";
 import { fmt } from "./text";
-import { addStamps, canRedeem, cardSheets, player, redeem, removeStamp, type CardType, type Sheet } from "./store";
+import { addStamps, canRedeem, cardSheets, player, redeem, removeStamp, useCoupon, type CardType, type Coupon, type Sheet } from "./store";
+import { Ava, inkOf, timeAgo } from "./ui";
 import { burst, confetti } from "./fx";
 
 const FRESH_MS = 2500;
 const cardStyle = (c: CardType) => ({ "--c": c.color } as CSSProperties);
-
-export function CardMini({ ctx, card }: { ctx: Ctx; card: CardType }) {
-  const sheets = cardSheets(ctx.s, card);
-  const cur = sheets[sheets.length - 1];
-  const fullCount = sheets.filter((x) => x.stamps.length >= card.slots).length;
-  const pct = Math.min(1, cur.stamps.length / card.slots);
-  return (
-    <div className="mini" style={cardStyle(card)}>
-      <div className="mini-head">
-        <span className="mini-emoji" aria-hidden="true">{card.emoji}</span>
-        <strong>{card.title}</strong>
-      </div>
-      <div className="bar" aria-hidden="true"><i style={{ transform: `scaleX(${pct})` }} /></div>
-      <div className="muted small">
-        {cur.stamps.length}/{card.slots}{fullCount > 0 ? ` · ✅×${fullCount}` : ""} · {player(ctx.s, card.owner).emoji}
-      </div>
-    </div>
-  );
-}
 
 export function CardsView({ ctx }: { ctx: Ctx }) {
   const { s, t } = ctx;
@@ -37,7 +19,39 @@ export function CardsView({ ctx }: { ctx: Ctx }) {
         </details>
       )}
       <div className="list">{s.cards.map((c) => <CardFull key={c.id} ctx={ctx} card={c} />)}</div>
+      <Coupons ctx={ctx} />
     </>
+  );
+}
+
+/** Coupons won from quests. The owner taps "use" when the partner pays it back. */
+function Coupons({ ctx }: { ctx: Ctx }) {
+  const { s, t, lang } = ctx;
+  const all = s.coupons ?? [];
+  const open = all.filter((c) => !c.used);
+  const used = all.filter((c) => c.used).slice(0, 10);
+  const item = (c: Coupon) => {
+    const from = player(s, c.from);
+    return (
+      <li key={c.id} className={`coupon${c.used ? " used" : ""}`}>
+        <span className="c-emoji" aria-hidden="true">🎟️</span>
+        <div className="grow">
+          <p className="c-text">{c.text}</p>
+          <p className="q-who muted small"><Ava p={from} ink={inkOf(s, c.from)} size="sm" /> {from.name} · {timeAgo(c.used ?? c.at, lang)}</p>
+        </div>
+        {c.used ? <span className="chip ok">{t.usedCoupon}</span> : c.owner === s.me ? (
+          <button className="small" onClick={() => { ctx.update((x) => useCoupon(x, c.id)); ctx.toast(fmt(t.couponUsed, { text: c.text })); }}>{t.useCoupon}</button>
+        ) : null}
+      </li>
+    );
+  };
+  return (
+    <section>
+      <h2 className="sec">🎟️ {t.coupons} <span className="count-num">{open.length}</span></h2>
+      {all.length === 0 ? <p className="panel state muted">{t.couponsEmpty}</p> : (
+        <ul className="coupons">{open.map(item)}{used.map(item)}</ul>
+      )}
+    </section>
   );
 }
 

@@ -43,7 +43,8 @@ export function burst(from: Element | null, emojis: string[] = ["💖", "✨", "
 export function confetti(count = 40) {
   if (reduced()) return;
   const box = getLayer();
-  const colors = ["#ff6b9d", "#ffd43b", "#74c0fc", "#b197fc", "#8ce99a", "#ff8787"];
+  // Airmail colors: red ink, blue ink, navy, white paper.
+  const colors = ["#d23b33", "#2b5bd7", "#1b2a4a", "#ffffff", "#d23b33", "#2b5bd7"];
   for (let i = 0; i < count; i++) {
     const s = document.createElement("span");
     s.className = "confetti";
