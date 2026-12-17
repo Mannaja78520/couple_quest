@@ -12,14 +12,14 @@ export function CardsView({ ctx }: { ctx: Ctx }) {
   const { s, t } = ctx;
   return (
     <>
+      <div className="list">{s.cards.map((c) => <CardFull key={c.id} ctx={ctx} card={c} />)}</div>
+      <Coupons ctx={ctx} />
       {s.rules.length > 0 && (
         <details className="panel rules">
           <summary>📋 {t.rules}</summary>
           <ol>{s.rules.map((r, i) => <li key={i}>{r}</li>)}</ol>
         </details>
       )}
-      <div className="list">{s.cards.map((c) => <CardFull key={c.id} ctx={ctx} card={c} />)}</div>
-      <Coupons ctx={ctx} />
     </>
   );
 }
@@ -121,7 +121,7 @@ function CardFull({ ctx, card }: { ctx: Ctx; card: CardType }) {
             <button className="ghost small" onClick={() => ctx.update((x) => removeStamp(x, last.id, lastStamp.id))}>↩ {t.undo}</button>
           )}
         </div>
-      ) : <p className="hint small">✋ {fmt(t.onlyGiver, { giver: `${giver.emoji} ${giver.name}` })}</p>}
+      ) : <p className="muted small">✋ {fmt(t.onlyGiver, { giver: `${giver.emoji} ${giver.name}` })}</p>}
 
       {card.rewards.length > 0 && (
         <>

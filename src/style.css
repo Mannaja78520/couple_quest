@@ -125,6 +125,7 @@ main.center { min-height: 100vh; min-height: 100dvh; justify-content: center; al
   background: var(--ink-a); color: #fff; font-size: 11px; font-weight: 700; line-height: 18px; text-align: center;
   font-variant-numeric: tabular-nums; animation: pop 200ms var(--ease-out) both;
 }
+.badge.dot { min-width: 10px; width: 10px; height: 10px; padding: 0; top: 6px; background: var(--warn); }
 
 /* ---------- panels + lists ---------- */
 .panel, .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 16px; }
@@ -157,7 +158,7 @@ main.center { min-height: 100vh; min-height: 100dvh; justify-content: center; al
   background: repeating-linear-gradient(-45deg, var(--ink-a) 0 10px, var(--surface) 10px 20px, var(--ink-b) 20px 30px, var(--surface) 30px 40px); }
 .login h1 { display: flex; align-items: center; gap: 8px; }
 .who-row { display: flex; gap: 12px; justify-content: center; }
-.note-lock { font-size: 13px; color: var(--muted); }
+.login .lang-mini { position: absolute; top: 16px; right: 12px; width: auto; min-height: 32px; padding: 2px 8px; font-size: 13px; }
 .shake { animation: shake 280ms var(--ease-out); }
 @keyframes shake { 25% { transform: translateX(-6px); } 50% { transform: translateX(5px); } 75% { transform: translateX(-3px); } }
 
@@ -192,15 +193,8 @@ main.center { min-height: 100vh; min-height: 100dvh; justify-content: center; al
   border: 1px dashed var(--line); overflow-wrap: anywhere; max-width: 100%; }
 .q-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 4px; }
 .q-actions .push { margin-left: auto; display: flex; gap: 4px; }
-/* tracking line: open -> sent -> done */
-.track { list-style: none; margin: 4px 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); position: relative; font-size: 12px; color: var(--muted); }
-.track::before, .track::after { content: ""; position: absolute; top: 7px; left: 16.66%; right: 16.66%; height: 2px; background: var(--line); }
-.track::after { background: var(--ok); transform-origin: left; transform: scaleX(var(--p, 0)); transition: transform 300ms var(--ease-in-out); }
-.track li { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; text-align: center; }
-.track li::before { content: ""; width: 12px; height: 12px; margin-top: 2px; border-radius: 50%; border: 2px solid var(--line); background: var(--surface);
-  transition: background-color 200ms ease, border-color 200ms ease; }
-.track li.on { color: var(--ink); }
-.track li.on::before { border-color: var(--ok); background: var(--ok); }
+.more-btn { min-width: 44px; font-size: 18px; line-height: 1; letter-spacing: 1px; }
+.q-more { padding-top: 8px; border-top: 1px dashed var(--line); animation: fade 160ms var(--ease-out) both; }
 /* postmark on a finished quest */
 .postmark {
   position: absolute; right: 12px; top: 12px; width: 64px; height: 64px; border-radius: 50%; border: 2px solid var(--ok); color: var(--ok);
@@ -306,7 +300,9 @@ details.history summary, details.rules summary { cursor: pointer; font-weight: 6
 }
 .big-heart:active { transform: scale(.92); }
 .note { width: 100%; max-width: 420px; }
-.counts .count { display: flex; align-items: center; gap: 12px; }
+.tally { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 24px; }
+.tally li { display: flex; align-items: center; gap: 8px; }
+.tally .num { font-size: 18px; }
 .num { font-size: 24px; color: var(--ink-a); font-variant-numeric: tabular-nums; }
 .notes { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .note-item { max-width: 85%; padding: 12px 16px; border-radius: 16px 16px 16px 4px; background: var(--surface); border: 1px solid var(--line); overflow-wrap: anywhere; }
@@ -317,9 +313,25 @@ details.history summary, details.rules summary { cursor: pointer; font-weight: 6
 .edit-card { border: 1px solid; border-radius: var(--r-sm); }
 .card-editor { display: flex; flex-direction: column; gap: 12px; padding: 0 12px 12px; }
 .reward-edit { display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 1px dashed var(--line); border-radius: var(--r-sm); }
-.person { display: flex; flex-direction: column; gap: 12px; padding: 12px; border: 1px solid var(--line); border-radius: var(--r-sm); }
-.person-head { display: flex; align-items: center; gap: 12px; }
-.person-head .grow { overflow-wrap: anywhere; }
+/* folded sections: one summary row, open to edit */
+.fold > summary {
+  cursor: pointer; list-style: none; display: flex; align-items: center; gap: 12px; min-height: 44px; font-weight: 600;
+}
+.fold > summary::-webkit-details-marker { display: none; }
+.fold > summary::after {
+  content: ""; flex: none; margin-left: auto; width: 8px; height: 8px; border: solid var(--muted); border-width: 0 2px 2px 0;
+  transform: rotate(45deg); transition: transform 160ms var(--ease-out);
+}
+.fold[open] > summary::after { transform: rotate(-135deg); }
+.fold-body { display: flex; flex-direction: column; gap: 12px; padding-top: 12px; }
+details.panel.fold > textarea { margin-top: 12px; }
+.person { border-top: 1px solid var(--line); padding-top: 8px; }
+.person > summary { font-weight: 400; }
+.person > summary .grow { min-width: 0; overflow-wrap: anywhere; }
+.block { display: block; }
+.warn-text { color: var(--warn); }
+.gen-row { display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap; }
+.gen-row > .field { flex: 1 1 160px; }
 .ava-pick { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
 .ava-pick button { min-width: 44px; padding: 4px; font-size: 22px; border-color: transparent; background: transparent; }
 .ava-pick button.on { border-color: var(--ink); background: var(--soft); }
@@ -354,11 +366,10 @@ details.history summary, details.rules summary { cursor: pointer; font-weight: 6
 }
 @media (pointer: coarse) {
   button.small { min-height: 40px; }
+  .login .lang-mini, .top-actions select { font-size: 16px; min-height: 40px; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 1ms !important; animation-delay: 0ms !important; transition-duration: 1ms !important; }
   .view, .pop, .quest.fresh, .news { animation: fade 160ms ease-out both !important; }
   button:active:not(:disabled) { transform: none; }
 }
-.news-warn { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
-.news-warn p { flex: 1 1 220px; }

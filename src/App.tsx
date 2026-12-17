@@ -18,6 +18,8 @@ export type Ctx = {
   toast: (msg: string) => void;
   replace: (s: State) => void;
   go: (tab: Tab) => void;
+  setLang: (l: Lang) => void;
+  logout: () => void;
 };
 
 const TABS: { id: Tab; icon: IconName; key: keyof Text }[] = [
@@ -142,6 +144,8 @@ export function App() {
     update: (f) => setS((cur) => (cur ? f(session.admin ? cur : { ...cur, me: session.id }) : cur)),
     replace: (next) => setS(next),
     go: (x) => { setTab(x); window.scrollTo({ top: 0 }); },
+    setLang,
+    logout: () => { setSession(null); setHelp(false); },
   };
   const me = player(view, view.me);
   const unseen = unseenQuests(view, view.me).length;
@@ -160,13 +164,9 @@ export function App() {
             ) : (
               <span className="me-chip"><Ava p={me} ink={inkOf(view, me.id)} size="sm" /><span className="name">{me.name}</span></span>
             )}
-            <select aria-label={t.language} value={lang} onChange={(e) => setLang(e.target.value as Lang)}>
-              {Object.entries(LANGS).map(([k, name]) => <option key={k} value={k}>{name}</option>)}
-            </select>
             <button aria-expanded={help} aria-label={help ? t.close : t.help} onClick={() => setHelp(!help)}>
               <Icon name={help ? "close" : "help"} />
             </button>
-            <button className="ghost" onClick={() => { setSession(null); setHelp(false); }}>{t.logout}</button>
           </div>
         </div>
         <div className="airmail" aria-hidden="true" />
@@ -175,12 +175,6 @@ export function App() {
       <main>
         {help && <div className="panel help pop">{t.helpBody.split("\n").map((l) => <p key={l}>{l}</p>)}</div>}
         {!saveOk && <p className="panel warn" role="alert">{t.saveError}</p>}
-        {weakAdmin && tab !== "settings" && (
-          <div className="panel warn news-warn" role="status">
-            <p>{t.adminWarn}</p>
-            <button className="small" onClick={() => { ctx.go("settings"); setTimeout(() => document.getElementById("pass-admin")?.focus(), 0); }}>{t.changeNow}</button>
-          </div>
-        )}
         <div key={tab} className="view">
           {tab === "quests" && <QuestsView ctx={ctx} />}
           {tab === "cards" && <CardsView ctx={ctx} />}
@@ -196,6 +190,7 @@ export function App() {
             <Icon name={x.icon} size={22} />
             <span>{t[x.key] as string}</span>
             {x.id === "quests" && unseen > 0 && <span className="badge" aria-label={fmt(unseen === 1 ? t.newCountOne : t.newCount, { n: unseen })}>{unseen}</span>}
+            {x.id === "settings" && weakAdmin && <span className="badge dot" role="img" aria-label={t.adminWarn} />}
           </button>
         ))}
       </nav>
@@ -231,6 +226,9 @@ function Login({ s, t, lang, setLang, onIn }: {
     <main className="center">
       <form ref={form} className="login" onSubmit={submit} onAnimationEnd={() => form.current?.classList.remove("shake")}>
         <div className="panel postcard form">
+          <select className="lang-mini" aria-label={t.language} value={lang} onChange={(e) => setLang(e.target.value as Lang)}>
+            {Object.entries(LANGS).map(([k, name]) => <option key={k} value={k}>{name}</option>)}
+          </select>
           <div className="who-row" aria-hidden="true">
             {s.players.slice(0, 4).map((p) => <Ava key={p.id} p={p} ink={inkOf(s, p.id)} size="lg" />)}
           </div>
@@ -246,12 +244,8 @@ function Login({ s, t, lang, setLang, onIn }: {
           </label>
           {bad && <p className="err" role="alert">{t.loginBad}</p>}
           <button className="primary big wide" disabled={busy}>{t.loginBtn}</button>
-          <p className="hint">{t.loginHint}</p>
-          <p className="note-lock">{t.lockNote}</p>
+          <p className="muted small center-text">{t.loginHint}</p>
         </div>
-        <select aria-label={t.language} value={lang} onChange={(e) => setLang(e.target.value as Lang)}>
-          {Object.entries(LANGS).map(([k, name]) => <option key={k} value={k}>{name}</option>)}
-        </select>
       </form>
     </main>
   );

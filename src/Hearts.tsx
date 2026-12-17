@@ -32,17 +32,15 @@ export function HeartsView({ ctx }: { ctx: Ctx }) {
         </label>
       </section>
 
-      <div className="grid counts">
+      <ul className="tally">
         {s.players.map((p) => (
-          <div key={p.id} className="panel count">
-            <Ava p={p} ink={inkOf(s, p.id)} size="lg" />
-            <div>
-              <p className="muted small">{fmt(t.heartsOf, { name: p.name })}</p>
-              <strong className="num">{s.hearts.filter((h) => h.to === p.id).length}</strong>
-            </div>
-          </div>
+          <li key={p.id} title={fmt(t.heartsOf, { name: p.name })}>
+            <Ava p={p} ink={inkOf(s, p.id)} size="sm" />
+            <span className="sr">{fmt(t.heartsOf, { name: p.name })}</span>
+            <strong className="num">{s.hearts.filter((h) => h.to === p.id).length}</strong>
+          </li>
         ))}
-      </div>
+      </ul>
 
       {s.hearts.length === 0 ? <p className="panel state muted">{t.heartsEmpty}</p> : (
         <ol className="notes">

@@ -93,11 +93,11 @@ function QuestItem({ ctx, q, fresh, onEdit, onShare }: { ctx: Ctx; q: Quest; fre
   const { s, t } = ctx;
   const [sure, setSure] = useState(false);
   const [justDone, setJustDone] = useState(false);
+  const [more, setMore] = useState(false);
   const st = questToday(q);
   const doer = player(s, q.doer);
   const giver = player(s, q.giver);
   const rewards = questRewards(q).map((r) => rewardLabel(ctx, r)).filter(Boolean);
-  const step = st === "open" ? 0 : st === "waiting" ? 1 : 2;
 
   const approve = (el: HTMLElement) => {
     ctx.update((x) => setQuestState(x, q, "done"));
@@ -123,11 +123,6 @@ function QuestItem({ ctx, q, fresh, onEdit, onShare }: { ctx: Ctx; q: Quest; fre
           {fmt(t.forWho, { doer: doer.name, giver: giver.name })}
         </p>
         {rewards.length > 0 && <ul className="q-rewards" aria-label={t.rewardCard}>{rewards.map((r, i) => <li key={i}>{r}</li>)}</ul>}
-        <ol className="track" style={{ "--p": step / 2 } as CSSProperties}>
-          {[t.stepOpen, t.stepSent, t.stepDone].map((label, i) => (
-            <li key={label} className={i <= step ? "on" : ""} aria-current={i === step ? "step" : undefined}>{label}</li>
-          ))}
-        </ol>
         <div className="q-actions">
           {st === "open" && (s.me === q.doer
             ? <button className="primary" onClick={(e) => { ctx.update((x) => setQuestState(x, q, "waiting")); burst(e.currentTarget, ["📨", "✨"], 10); }}>{t.sendDone}</button>
@@ -140,15 +135,19 @@ function QuestItem({ ctx, q, fresh, onEdit, onShare }: { ctx: Ctx; q: Quest; fre
               <button onClick={() => ctx.update((x) => setQuestState(x, q, "open"))}>{t.reject}</button>
             </>
           ) : <span className="chip wait"><Icon name="clock" size={14} /> {fmt(t.waitingFor, { name: giver.name })}</span>)}
-          <span className="push">
-            {st !== "done" && <button className="ghost small" onClick={onShare} aria-label={t.shareBtn} title={t.shareBtn}><Icon name="parcel" size={18} /></button>}
-            <button className="ghost small" onClick={onEdit}>{t.edit}</button>
+          <button className="ghost small push more-btn" aria-expanded={more} aria-label={t.moreActions} title={t.moreActions}
+            onClick={() => { setMore(!more); setSure(false); }}>⋯</button>
+        </div>
+        {more && (
+          <div className="q-actions q-more">
+            {st !== "done" && <button className="small" onClick={onShare}><Icon name="parcel" size={18} /> {t.shareBtn}</button>}
+            <button className="small" onClick={onEdit}>{t.edit}</button>
             <button className={`ghost small${sure ? " danger" : ""}`} onBlur={() => setSure(false)}
               onClick={() => (sure ? ctx.update((x) => deleteQuest(x, q.id)) : setSure(true))}>
               {sure ? t.sure : t.del}
             </button>
-          </span>
-        </div>
+          </div>
+        )}
       </div>
       {st === "done" && (
         <span className={`postmark${justDone ? " fresh" : ""}`} aria-hidden="true">✓<br />{q.repeat === "daily" ? t.doneToday : t.stepDone}</span>
