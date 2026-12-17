@@ -2,18 +2,18 @@
 
 เว็บแอปเรื่องความเข้ากันได้และรางวัลของเราสองคน (Vite + React + TypeScript)
 
-เปิดเว็บ: https://mannaja78520.github.io/couple-quest/
+เปิดเว็บ: https://mannaja78520.github.io/couple_quest/
 
 ## รันในเครื่อง
 
 ต้องมี [Node.js](https://nodejs.org) 22 ขึ้นไป
 
 ```powershell
-git clone https://github.com/Mannaja78520/couple-quest.git
+git clone https://github.com/Mannaja78520/couple_quest.git
 ```
 
 ```powershell
-cd couple-quest
+cd couple_quest
 ```
 
 ```powershell

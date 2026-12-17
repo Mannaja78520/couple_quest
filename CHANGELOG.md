@@ -2,3 +2,4 @@
 
 - 2026-12-18 สร้าง repo: เว็บเริ่มต้น 4 ภาษา, กฎ AI, CI, auto-merge, GitHub Pages
 - 2026-12-18 ทดสอบ CI + auto-merge + deploy รอบแรก
+- 2026-12-18 เปลี่ยนชื่อ couple-quest เป็น couple_quest (repo, package, README)
