@@ -42,6 +42,11 @@
 - รองรับ Chrome 93 ขึ้นไป
 - ไม่เพิ่ม library หรือ font ถ้าไม่จำเป็นจริง ไม่ทำให้หน้าช้าลง
 - ใช้ helper ที่มีอยู่แล้ว ห้ามเขียนฟังก์ชันซ้ำ
+- งานเว็บทุกครั้ง (สร้าง แก้ หรือตรวจ) ต้องโหลด skill เหล่านี้ก่อนลงมือ ถ้ามี:
+  - ออกแบบ: `webapp-design`, `impeccable`, `emil-design-eng`
+  - animation: `animate`, `choreograph`, `review-animations`, `interrupt-ui`
+  - ตรวจ: `mobile-native`, `break-ui` (`?data=worst|empty|demo`), `fix-layout-shift`, accessibility review แล้วเปิดดูในเบราว์เซอร์จริง
+  - ตอนส่งงาน บอกว่าใช้ skill ไหนบ้าง และอันไหนไม่ได้ใช้เพราะอะไร
 
 ## repo นี้ PUBLIC
 - ห้าม commit API key, รหัสผ่าน, token, `.env`, ข้อมูลส่วนตัว (ชื่อจริง อีเมล เบอร์ รูป แชท วันเกิด คำตอบแบบทดสอบของจริง) ข้อมูลตัวอย่างใช้ของสมมติ

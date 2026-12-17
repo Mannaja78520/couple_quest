@@ -1,33 +1,35 @@
 import { useState } from "react";
 import type { Ctx } from "./App";
-import { LANGS, type Lang } from "./text";
 import {
-  clearSaved, deleteCard, exportCode, fetchConfig, fromConfig, importCode, mergeConfig, uid, upsertCard,
-  type CardType, type Reward,
+  addPlayer, clearSaved, deleteCard, emailOf, exportCode, fetchConfig, fromConfig, hasLogin, importCode, mergeConfig, player, removePlayer,
+  setEmail, setLogin, uid, upsertCard, userTaken, type CardType, type Reward,
 } from "./store";
+import { Ava, Icon, inkOf } from "./ui";
 
-export function SettingsView({ ctx, lang, setLang }: { ctx: Ctx; lang: Lang; setLang: (l: Lang) => void }) {
-  const { s, t } = ctx;
+export function SettingsView({ ctx }: { ctx: Ctx }) {
+  const { s, t, session } = ctx;
   const [rules, setRules] = useState(s.rules.join("\n"));
   const [open, setOpen] = useState<string | null>(null);
 
   return (
     <>
-      <section className="panel form">
-        <h2>{t.players}</h2>
-        {s.players.map((p, i) => (
-          <div key={p.id} className="row2 player-row">
-            <label className="field emoji-field"><span>{t.emoji}</span>
-              <input value={p.emoji} maxLength={4} onChange={(e) => ctx.update((x) => ({ ...x, players: x.players.map((y, j) => j === i ? { ...y, emoji: e.target.value } : y) }))} /></label>
-            <label className="field grow"><span>{t.name}</span>
-              <input value={p.name} maxLength={30} onChange={(e) => ctx.update((x) => ({ ...x, players: x.players.map((y, j) => j === i ? { ...y, name: e.target.value } : y) }))} /></label>
-          </div>
-        ))}
-        <label className="field"><span>{t.language}</span>
-          <select value={lang} onChange={(e) => setLang(e.target.value as Lang)}>
-            {Object.entries(LANGS).map(([k, n]) => <option key={k} value={k}>{n}</option>)}
-          </select></label>
-      </section>
+      {session.admin ? (
+        <>
+          <AdminPanel ctx={ctx} />
+          <section className="panel form">
+            <h2>{t.accounts}</h2>
+            {s.players.map((p) => <PersonEditor key={p.id} ctx={ctx} id={p.id} admin />)}
+            <button onClick={() => ctx.update(addPlayer)}><Icon name="plus" /> {t.addPerson}</button>
+            <p className="muted small">{t.lockNote}</p>
+          </section>
+        </>
+      ) : (
+        <section className="panel form">
+          <h2>{t.myAccount}</h2>
+          <PersonEditor ctx={ctx} id={session.id} />
+          <p className="muted small">{t.lockNote}</p>
+        </section>
+      )}
 
       <section className="panel form">
         <h2>{t.rulesEdit}</h2>
@@ -56,6 +58,112 @@ export function SettingsView({ ctx, lang, setLang }: { ctx: Ctx; lang: Lang; set
 
       <DataPanel ctx={ctx} />
     </>
+  );
+}
+
+const PRESETS = ["🐶", "🐱", "🐰", "🐻", "🦊", "🐼", "🐨", "🐹"];
+
+/** Shrink an uploaded photo to a 128px square, so it fits in the browser's storage. */
+async function smallPic(file: File): Promise<string> {
+  if (!file.type.startsWith("image/")) throw new Error("not an image");
+  const img = await createImageBitmap(file);
+  const side = Math.min(img.width, img.height);
+  const c = document.createElement("canvas");
+  c.width = c.height = 128;
+  c.getContext("2d")!.drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, 128, 128);
+  img.close();
+  return c.toDataURL("image/jpeg", 0.8);
+}
+
+/** Password form, shared by people and the admin. */
+function LoginForm({ ctx, id, canRename }: { ctx: Ctx; id: string; canRename: boolean }) {
+  const { s, t } = ctx;
+  const acc = (s.accounts ?? []).find((a) => a.id === id);
+  const [user, setUser] = useState(acc?.user || (id === "admin" ? "admin" : ""));
+  const [pass, setPass] = useState("");
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  return (
+    <form className="form" onSubmit={async (e) => {
+      e.preventDefault();
+      if (!user.trim()) return setMsg({ ok: false, text: t.needUser });
+      if (pass.length < 4) return setMsg({ ok: false, text: t.passShort });
+      if (userTaken(s, user, id)) return setMsg({ ok: false, text: t.userTaken });
+      setBusy(true);
+      const next = await setLogin(s, id, user, pass);
+      ctx.update((x) => ({ ...x, accounts: [...(x.accounts ?? []).filter((a) => a.id !== id), next.accounts!.find((a) => a.id === id)!] }));
+      setBusy(false); setPass(""); setMsg({ ok: true, text: t.saved });
+    }}>
+      <div className="row2">
+        <label className="field"><span>{t.user}</span>
+          <input value={user} maxLength={30} disabled={!canRename} autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false}
+            onChange={(e) => { setUser(e.target.value); setMsg(null); }} /></label>
+        <label className="field"><span>{t.newPass}</span>
+          <input id={`pass-${id}`} type="password" value={pass} maxLength={100} autoComplete="new-password" onChange={(e) => { setPass(e.target.value); setMsg(null); }} /></label>
+      </div>
+      <div className="q-actions">
+        <button type="submit" disabled={busy}>{t.save}</button>
+        {msg && <span className={`small ${msg.ok ? "ok-text" : "err"}`} role="status">{msg.text}</span>}
+      </div>
+    </form>
+  );
+}
+
+function AdminPanel({ ctx }: { ctx: Ctx }) {
+  const { s, t } = ctx;
+  const weak = !hasLogin(s, "admin");
+  return (
+    <section className={`panel form${weak ? " warn" : ""}`}>
+      <h2>🔑 {t.admin}</h2>
+      {weak && <p>{t.adminWarn}</p>}
+      <LoginForm ctx={ctx} id="admin" canRename />
+    </section>
+  );
+}
+
+function PersonEditor({ ctx, id, admin }: { ctx: Ctx; id: string; admin?: boolean }) {
+  const { s, t } = ctx;
+  const p = player(s, id);
+  const [sure, setSure] = useState(false);
+  const [email, setEmailText] = useState(emailOf(s, id) ?? "");
+  const setP = (patch: Partial<typeof p>) => ctx.update((x) => ({ ...x, players: x.players.map((y) => (y.id === id ? { ...y, ...patch } : y)) }));
+  const logged = hasLogin(s, id);
+  return (
+    <div className="person">
+      <div className="person-head">
+        <Ava p={p} ink={inkOf(s, id)} size="lg" />
+        <div className="grow">
+          <strong>{p.name}</strong>
+          <p className={`small ${logged ? "ok-text" : "muted"}`}>{logged ? `✓ ${t.hasLogin}` : t.noLogin}</p>
+        </div>
+      </div>
+      <label className="field"><span>{t.name}</span>
+        <input value={p.name} maxLength={30} onChange={(e) => setP({ name: e.target.value })} /></label>
+      <div className="field"><span>{t.avatar}</span>
+        <div className="ava-pick" role="radiogroup" aria-label={t.avatar}>
+          {PRESETS.map((e) => (
+            <button type="button" key={e} role="radio" aria-checked={!p.pic && p.emoji === e} className={!p.pic && p.emoji === e ? "on" : ""}
+              onClick={() => setP({ emoji: e, pic: undefined })}>{e}</button>
+          ))}
+          <label className="file-btn small"><Icon name="upload" size={18} /> {t.upload}
+            <input type="file" accept="image/*" onChange={async (e) => {
+              const f = e.target.files?.[0]; e.target.value = "";
+              if (!f) return;
+              try { setP({ pic: await smallPic(f) }); } catch { ctx.toast(t.picBad); }
+            }} /></label>
+          {p.pic && <button type="button" className="ghost small" onClick={() => setP({ pic: undefined })}>{t.clearPic}</button>}
+        </div>
+      </div>
+      <LoginForm ctx={ctx} id={id} canRename={!!admin} />
+      <label className="field"><span>{t.email}</span>
+        <input type="email" inputMode="email" value={email} maxLength={120} autoComplete="off" autoCapitalize="none" spellCheck={false}
+          onChange={(e) => setEmailText(e.target.value)} onBlur={() => ctx.update((x) => setEmail(x, id, email))} />
+        <span className="small">{t.emailHint}</span></label>
+      {admin && s.players.length > 2 && (
+        <button className={`ghost small${sure ? " danger" : ""}`} onBlur={() => setSure(false)}
+          onClick={() => (sure ? ctx.update((x) => removePlayer(x, id)) : setSure(true))}>{sure ? t.sure : t.removePerson}</button>
+      )}
+    </div>
   );
 }
 
