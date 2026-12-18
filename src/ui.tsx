@@ -73,3 +73,14 @@ export function Ava({ p, ink, size }: { p: { name: string; emoji: string; pic?: 
     </span>
   );
 }
+
+/** − 3 + : easier on a phone than typing a number. */
+export function Stepper({ value, label, min = 1, max = 20, onChange }: { value: number; label: string; min?: number; max?: number; onChange: (n: number) => void }) {
+  return (
+    <div className="stepper" role="group" aria-label={label}>
+      <button type="button" aria-label="−1" disabled={value <= min} onClick={() => onChange(value - 1)}>−</button>
+      <output aria-live="polite">{value}</output>
+      <button type="button" aria-label="+1" disabled={value >= max} onClick={() => onChange(value + 1)}>+</button>
+    </div>
+  );
+}

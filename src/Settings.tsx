@@ -6,10 +6,12 @@ import {
 } from "./store";
 import { Ava, Icon, inkOf } from "./ui";
 import { LANGS, type Lang } from "./text";
+import { PairPanel } from "./Share";
+import { canNotify, notifyBlocked, notifyOn, setNotify } from "./notify";
 
 export function SettingsView({ ctx }: { ctx: Ctx }) {
   const { s, t, session, lang } = ctx;
-  const [rules, setRules] = useState(s.rules.join("\n"));
+  const [rules, setRules] = useState<string | null>(null); // null = not typing, show the saved rules
   const [open, setOpen] = useState<string | null>(null);
 
   return (
@@ -24,6 +26,12 @@ export function SettingsView({ ctx }: { ctx: Ctx }) {
           <button onClick={ctx.logout}>{t.logout}</button>
         </div>
       </section>
+
+      <section className="panel form" id="pair">
+        <h2>🔗 {t.pairTitle}</h2>
+        <PairPanel ctx={ctx} />
+      </section>
+      <NotePanel ctx={ctx} />
 
       <section className="panel form">
         <h2>{session.admin ? t.accounts : t.myAccount}</h2>
@@ -58,12 +66,32 @@ export function SettingsView({ ctx }: { ctx: Ctx }) {
 
       <details className="panel fold">
         <summary>{t.rulesEdit}</summary>
-        <textarea rows={6} aria-label={t.rulesEdit} value={rules} onChange={(e) => setRules(e.target.value)}
-          onBlur={() => ctx.update((x) => ({ ...x, rules: rules.split("\n").map((r) => r.trim()).filter(Boolean) }))} />
+        <textarea rows={6} aria-label={t.rulesEdit} value={rules ?? s.rules.join("\n")} onChange={(e) => setRules(e.target.value)}
+          onBlur={() => {
+            if (rules === null) return;
+            const next = rules.split("\n").map((r) => r.trim()).filter(Boolean);
+            if (next.join("\n") !== s.rules.join("\n")) ctx.update((x) => ({ ...x, rules: next }));
+            setRules(null);
+          }} />
       </details>
 
       <DataPanel ctx={ctx} />
     </>
+  );
+}
+
+/** Turn this device's own notifications on or off. The browser asks for permission, so it must start from a tap. */
+function NotePanel({ ctx: { t } }: { ctx: Ctx }) {
+  const [on, setOn] = useState(notifyOn);
+  const hint = !canNotify() ? t.noteNone : notifyBlocked() ? t.noteBlocked : t.noteHint;
+  return (
+    <section className="panel form">
+      <h2>🔔 {t.noteTitle}</h2>
+      <p className="muted small" role="status">{on ? `✓ ${t.noteIsOn}. ` : ""}{hint}</p>
+      {canNotify() && !notifyBlocked() && (
+        <button className={on ? "" : "primary"} onClick={() => setNotify(!on).then(setOn, () => setOn(false))}>{on ? t.noteOff : t.noteOn}</button>
+      )}
+    </section>
   );
 }
 
