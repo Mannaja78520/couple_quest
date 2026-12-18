@@ -134,7 +134,7 @@ function QuestItem({ ctx, q, fresh, onEdit, onShare }: { ctx: Ctx; q: Quest; fre
         </div>
         {more && (
           <div className="q-actions q-more">
-            {st !== "done" && <button className="small" onClick={onShare}><Icon name="parcel" size={18} /> {t.shareBtn}</button>}
+            {st !== "done" && <button className="small" onClick={onShare}><Icon name="share" size={18} /> {t.shareBtn}</button>}
             <button className={`ghost small${sure ? " danger" : ""}`} onBlur={() => setSure(false)}
               onClick={() => (sure ? ctx.update((x) => deleteQuest(x, q.id)) : setSure(true))}>{sure ? t.sure : t.del}</button>
           </div>

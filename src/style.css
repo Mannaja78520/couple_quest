@@ -3,7 +3,7 @@
    Supports Chrome 93+: no color-mix, :has, @container or @starting-style. */
 :root {
   --paper: #eef2f8; --surface: #ffffff; --ink: #1b2a4a; --muted: #52607a; --line: #cfd8e6;
-  --accent: #1b2a4a; --on-accent: #ffffff; --soft: #e3e9f3;
+  --accent: #1b2a4a; --on-accent: #ffffff; --on-ink: #ffffff; --soft: #e3e9f3;
   --ink-a: #d23b33; --ink-b: #2b5bd7;           /* person 1 = red ink, person 2 = blue ink */
   --ok: #1f7a3a; --warn: #a5560a; --err: #b42318;
   --r: 14px; --r-sm: 10px;
@@ -18,7 +18,7 @@
 @media (prefers-color-scheme: dark) {
   :root {
     --paper: #0f1626; --surface: #172036; --ink: #e8edf7; --muted: #a3b0c8; --line: #2a3654;
-    --accent: #e8edf7; --on-accent: #0f1626; --soft: #1f2a44;
+    --accent: #e8edf7; --on-accent: #0f1626; --on-ink: #0f1626; --soft: #1f2a44;
     --ink-a: #ff7a70; --ink-b: #7aa2ff;
     --ok: #6fd48b; --warn: #f0b062; --err: #ff8a80;
   }
@@ -122,7 +122,7 @@ main.center { min-height: 100vh; min-height: 100dvh; justify-content: center; al
 .tabs button.on::after { transform: scaleX(1); opacity: 1; }
 .badge {
   position: absolute; top: 2px; left: calc(50% + 6px); min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px;
-  background: var(--ink-a); color: #fff; font-size: 11px; font-weight: 700; line-height: 18px; text-align: center;
+  background: var(--ink-a); color: var(--on-ink); font-size: 11px; font-weight: 700; line-height: 18px; text-align: center;
   font-variant-numeric: tabular-nums; animation: pop 200ms var(--ease-out) both;
 }
 .badge.dot { min-width: 10px; width: 10px; height: 10px; padding: 0; top: 6px; background: var(--warn); }
@@ -167,8 +167,8 @@ main.center { min-height: 100vh; min-height: 100dvh; justify-content: center; al
   display: flex; align-items: center; gap: 12px; padding: 12px 12px 12px 16px; border-radius: var(--r);
   background: var(--surface); border: 1px solid var(--ink-a); animation: drop 260ms var(--ease-out) both;
 }
-.news.urgent { background: var(--ink-a); color: #fff; border-color: var(--ink-a); }
-.news.urgent button { color: #fff; border-color: rgba(255,255,255,.6); background: transparent; }
+.news.urgent { background: var(--ink-a); color: var(--on-ink); border-color: var(--ink-a); }
+.news.urgent button { color: inherit; border-color: currentColor; background: transparent; }
 .news .grow { overflow-wrap: anywhere; }
 @keyframes drop { from { opacity: 0; transform: translateY(-8px); } }
 
@@ -185,7 +185,7 @@ main.center { min-height: 100vh; min-height: 100dvh; justify-content: center; al
 .quest .grow { display: flex; flex-direction: column; gap: 4px; }
 .q-head { display: flex; gap: 8px; align-items: flex-start; flex-wrap: wrap; }
 .q-head h3 { flex: 1 1 160px; min-width: 0; }
-.tag-urgent { background: var(--ink-a); color: #fff; font-weight: 700; }
+.tag-urgent { background: var(--ink-a); color: var(--on-ink); font-weight: 700; }
 .q-detail { overflow-wrap: anywhere; white-space: pre-line; }
 .q-who { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
 .q-rewards { display: flex; flex-wrap: wrap; gap: 4px; list-style: none; margin: 0; padding: 0; }
