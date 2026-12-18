@@ -195,7 +195,7 @@ export function App() {
           setTab("quests");
         }} />
         <SheetHost show={sure ? `s${sure.id}` : null} onClose={() => setSure(null)}>
-          {sure && <SureSheet ctx={{ t }} x={sure} onClose={() => setSure(null)} />}
+          {sure && <SureSheet key={sure.id} ctx={{ t }} x={sure} onClose={() => setSure(null)} />}
         </SheetHost>
         <PopView x={pop} />
         {toastEl}
@@ -279,7 +279,7 @@ export function App() {
       </nav>
       {qa && <QaBar mode={qa} />}
       <SheetHost show={sheet} onClose={closeSheet}>
-        {sure ? <SureSheet ctx={ctx} x={sure} onClose={() => setSure(null)} />
+        {sure ? <SureSheet key={sure.id} ctx={ctx} x={sure} onClose={() => setSure(null)} />
           : next ? <AskSheet key={next.id} ctx={ctx} a={next} onLater={() => putOff(next.id)} />
           : gains ? <GainSheet ctx={ctx} /> : null}
       </SheetHost>

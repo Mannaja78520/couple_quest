@@ -45,12 +45,13 @@ const Head = ({ emoji, children }: { emoji: string; children: ReactNode }) => (
 );
 
 export function SureSheet({ ctx, x, onClose }: { ctx: Pick<Ctx, "t">; x: Sure; onClose: () => void }) {
+  const done = useRef(false); // a fast double tap must not send twice
   return (
     <>
       <Head emoji={x.emoji}>{x.title}</Head>
       {x.body && <p className="sheet-body muted">{x.body}</p>}
       <div className="sheet-btns">
-        <button className="primary big" onClick={() => { onClose(); x.run(); }}>{x.yes}</button>
+        <button className="primary big" onClick={() => { if (done.current) return; done.current = true; onClose(); x.run(); }}>{x.yes}</button>
         <button className="big" onClick={onClose}>{ctx.t.cancel}</button>
       </div>
     </>

@@ -412,6 +412,9 @@ details.panel.fold > textarea { margin-top: 12px; }
 .todo li button { flex: none; }
 .ask-line { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 8px; min-width: 0; }
 .ask-line .chip { white-space: normal; }
+/* A waiting request sits under the name, never beside it: beside it the name had no room left. */
+.rewards li, .coupon { flex-wrap: wrap; }
+.rewards li > .ask-line, .coupon > .ask-line { flex: 1 0 100%; justify-content: space-between; }
 .ask-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 8px 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
 .ask-row .grow { flex-basis: 140px; }
 .ask-fold > summary, .form-more > summary { min-height: 44px; display: flex; align-items: center; flex-wrap: wrap; gap: 0 8px; font-weight: 600; cursor: pointer; }
