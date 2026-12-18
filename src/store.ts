@@ -38,7 +38,23 @@ export type Account = {
   id: string; user: string; salt: string; hash: string; mustChange?: boolean;
   email?: string; // for the "send by email" button. Kept only in this browser, never in the repo.
 };
-export type Heart = { id: string; at: number; from: string; to: string; text: string };
+export type Heart = { id: string; at: number; from: string; to: string; text: string; ack?: boolean }; // ack = the receiver has seen it
+/**
+ * One request that the OTHER person has to answer. Nothing is given, spent or used before a "yes".
+ * quest = "I finished this quest", give = "here are stamps for you", stamps = "may I have stamps",
+ * redeem = "I want this card reward", coupon = "I want to use this coupon".
+ */
+export type Ask = {
+  id: string; at: number; kind: "quest" | "give" | "stamps" | "redeem" | "coupon";
+  from: string; to: string; // only "to" may answer
+  ref: string;              // quest id, card id or coupon id
+  day?: string;             // daily quests: the day it was done, so a late answer still counts
+  reward?: string;          // redeem: reward id
+  n?: number; text: string; // stamps: how many. text = title or reason shown to both
+  state: "wait" | "yes" | "no" | "cancel";
+  got?: string[];           // quest: free-text rewards that were given
+  ack?: boolean;            // the asker has seen the answer
+};
 export type FeedItem = { id: string; at: number; by: string; emoji: string; text: string };
 
 export type Config = { players: Player[]; cards: CardType[]; quests: Quest[]; rules: string[] };
@@ -46,6 +62,9 @@ export type State = Config & {
   version: 1; me: string; sheets: Sheet[]; hearts: Heart[]; feed: FeedItem[];
   coupons?: Coupon[]; accounts?: Account[];
   seen?: Record<string, number>; // player id -> last time they looked at the quest page
+  asks?: Ask[];
+  rev?: Record<string, number>;  // record key -> time of its last change (see merge.ts)
+  epoch?: string;                // new after a reset or an import, so other tabs do not mix old data back in
 };
 
 const KEY = "couple-quest-v1";
@@ -63,7 +82,7 @@ export async function fetchConfig(): Promise<Config> {
 
 export function fromConfig(c: Config): State {
   return {
-    ...c, version: 1, me: c.players[0]?.id ?? "a", sheets: [], hearts: [],
+    ...c, version: 1, me: c.players[0]?.id ?? "a", sheets: [], hearts: [], asks: [], epoch: uid(),
     feed: [{ id: uid(), at: Date.now(), by: "", emoji: "✨", text: "start" }],
   };
 }
@@ -79,12 +98,29 @@ export function mergeConfig(s: State, c: Config): State {
   return { ...s, players: c.players, cards: c.cards, rules: c.rules, quests };
 }
 
+/** Bring data from older versions up to date. */
+export function fix(s: State): State {
+  const old = !s.asks;
+  let asks = s.asks ?? [];
+  // Older versions marked a quest "waiting" without a request. Make the request, so it can be answered.
+  for (const q of s.quests) {
+    const day = q.repeat === "daily" ? today() : undefined;
+    if (questToday(q) !== "waiting" || asks.some((a) => a.kind === "quest" && a.ref === q.id && a.state === "wait")) continue;
+    const to = approver(s, q);
+    if (to) asks = [{ id: `old-${q.id}${day ?? ""}`, at: Date.now(), kind: "quest", from: q.doer, to, ref: q.id, day, text: q.title, state: "wait" }, ...asks];
+  }
+  return {
+    ...s, asks, sheets: packAll(s.cards, s.sheets), epoch: s.epoch ?? uid(), rev: s.rev ?? {},
+    hearts: old ? s.hearts.map((h) => ({ ...h, ack: true })) : s.hearts,
+  };
+}
+
 export function load(): State | null {
   try {
     const raw = localStorage.getItem(KEY);
     if (!raw) return null;
     const s = JSON.parse(raw) as State;
-    return s && s.version === 1 ? s : null;
+    return s && s.version === 1 ? fix(s) : null;
   } catch { return null; }
 }
 
@@ -128,66 +164,166 @@ export function questToday(q: Quest): "open" | "waiting" | "done" {
 const log = (s: State, emoji: string, text: string): FeedItem[] =>
   [{ id: uid(), at: Date.now(), by: s.me, emoji, text }, ...s.feed].slice(0, 300);
 
-export function addStamps(s: State, card: CardType, count: number, reason: string): State {
-  let sheets = [...s.sheets];
-  for (let i = 0; i < count; i++) {
-    const mine = sheets.filter((x) => x.cardId === card.id);
-    let target = mine.find((x) => x.stamps.length < card.slots);
-    if (!target) {
-      target = { id: uid(), cardId: card.id, stamps: [] };
-      sheets = [...sheets, target];
-    }
-    const stamp: Stamp = { id: uid(), at: Date.now(), by: s.me, reason };
-    sheets = sheets.map((x) => (x.id === target!.id ? { ...x, stamps: [...x.stamps, stamp] } : x));
-  }
-  return { ...s, sheets, feed: log(s, card.emoji, `stamp|${card.title}|${count}|${reason}`) };
+const byTime = (a: Stamp, b: Stamp) => a.at - b.at || (a.id < b.id ? -1 : 1);
+
+/** Lay stamps out on sheets, oldest first. Same stamps always give the same sheets, on every phone. */
+export function pack(card: CardType, stamps: Stamp[]): Sheet[] {
+  const list = [...stamps].sort(byTime);
+  const size = Math.max(1, card.slots);
+  return Array.from({ length: Math.ceil(list.length / size) }, (_, i) => ({
+    id: `${card.id}:${i}`, cardId: card.id, stamps: list.slice(i * size, (i + 1) * size),
+  }));
+}
+export const packAll = (cards: CardType[], sheets: Sheet[]) =>
+  cards.flatMap((c) => pack(c, sheets.filter((x) => x.cardId === c.id).flatMap((x) => x.stamps)));
+
+const stampsOf = (s: State, cardId: string) => sheetsOf(s, cardId).flatMap((x) => x.stamps);
+const withStamps = (s: State, card: CardType, stamps: Stamp[]): State =>
+  ({ ...s, sheets: [...s.sheets.filter((x) => x.cardId !== card.id), ...pack(card, stamps)] });
+
+/** base = start of the stamp ids. The same answer on two phones then makes the same stamps, not double. */
+function addStamps(s: State, card: CardType, count: number, reason: string, by: string, base: string): State {
+  const have = stampsOf(s, card.id);
+  const at = Date.now();
+  const add = Array.from({ length: count }, (_, i): Stamp => ({ id: `${base}~${card.id}~${i}`, at: at + i, by, reason }))
+    .filter((x) => !have.some((h) => h.id === x.id));
+  return { ...withStamps(s, card, [...have, ...add]), feed: log(s, card.emoji, `stamp|${card.title}|${count}|${reason}`) };
 }
 
-export function removeStamp(s: State, sheetId: string, stampId: string): State {
-  const sheets = s.sheets
-    .map((x) => (x.id === sheetId ? { ...x, stamps: x.stamps.filter((t) => t.id !== stampId) } : x))
-    .filter((x) => x.stamps.length > 0);
-  return { ...s, sheets };
+export function removeStamp(s: State, cardId: string, stampId: string): State {
+  const card = s.cards.find((c) => c.id === cardId);
+  return card ? withStamps(s, card, stampsOf(s, cardId).filter((x) => x.id !== stampId)) : s;
 }
 
-export function redeem(s: State, card: CardType, r: Reward): State {
-  let sheets = [...s.sheets];
-  if (r.spend) {
-    if (r.unit === "sheets") {
-      const full = sheets.filter((x) => x.cardId === card.id && x.stamps.length >= card.slots).slice(0, r.need);
-      const drop = new Set(full.map((x) => x.id));
-      sheets = sheets.filter((x) => !drop.has(x.id));
-    } else {
-      // Use the first sheet that has enough; keep newer sheets untouched.
-      const src = sheets.find((x) => x.cardId === card.id && x.stamps.length >= r.need);
-      if (!src) return s;
-      sheets = sheets
-        .map((x) => (x.id === src.id ? { ...x, stamps: x.stamps.slice(r.need) } : x))
-        .filter((x) => x.stamps.length > 0);
-    }
-  }
-  return { ...s, sheets, feed: log(s, r.emoji, `redeem|${card.title}|${r.name}`) };
+function redeem(s: State, card: CardType, r: Reward): State {
+  const cost = r.spend ? r.need * (r.unit === "sheets" ? card.slots : 1) : 0;
+  return { ...withStamps(s, card, stampsOf(s, card.id).sort(byTime).slice(cost)), feed: log(s, r.emoji, `redeem|${card.title}|${r.name}`) };
 }
 
-export function setQuestState(s: State, q: Quest, next: "open" | "waiting" | "done"): State {
-  const quests = s.quests.map((x) => {
-    if (x.id !== q.id) return x;
-    if (x.repeat === "daily") return { ...x, days: { ...(x.days ?? {}), [today()]: next } as Quest["days"] };
-    return { ...x, status: next };
-  });
-  let out: State = { ...s, quests };
-  if (next === "waiting") out = { ...out, feed: log(s, q.emoji, `quest-sent|${q.title}`) };
-  if (next === "done") {
-    out = { ...out, feed: log(s, "🏆", `quest-done|${q.title}`) };
-    out = giveRewards(out, q);
+/* ---------- requests: one person asks, the other one answers ---------- */
+
+const otherThan = (s: State, id: string) => s.players.find((p) => p.id !== id)?.id;
+const real = (s: State, id: string) => s.players.some((p) => p.id === id);
+
+/** Who answers when the doer says "done". Never the doer. */
+export const approver = (s: State, q: Quest) => (q.giver !== q.doer && real(s, q.giver) ? q.giver : otherThan(s, q.doer));
+/** Who answers for this card. Never the owner. */
+export const cardGiver = (s: State, c: CardType) => (c.giver !== c.owner && real(s, c.giver) ? c.giver : otherThan(s, c.owner));
+
+export const asksFor = (s: State, me: string) => (s.asks ?? []).filter((a) => a.state === "wait" && a.to === me);
+export const asksBy = (s: State, me: string) => (s.asks ?? []).filter((a) => a.state === "wait" && a.from === me);
+
+function addAsk(s: State, a: Omit<Ask, "id" | "at" | "from" | "to" | "state">, to: string | undefined, emoji: string, note: string): State {
+  if (!to || to === s.me || !real(s, s.me)) return s;
+  const same = asksBy(s, s.me).some((x) => x.kind === a.kind && x.ref === a.ref && x.day === a.day && x.reward === a.reward);
+  if (same && a.kind !== "give") return s; // already asked: wait for the answer
+  const ask: Ask = { ...a, id: uid(), at: Date.now(), from: s.me, to, state: "wait" };
+  return { ...s, asks: trimAsks([ask, ...(s.asks ?? [])]), feed: log(s, emoji, note) };
+}
+/** Keep every open request, and the newest 150 answered ones. */
+const trimAsks = (list: Ask[]) => { let n = 0; return list.filter((a) => a.state === "wait" || (a.state !== "cancel" && !a.ack) || n++ < 150); };
+
+const setQuest = (s: State, id: string, day: string | undefined, st: "open" | "waiting" | "done"): State => ({
+  ...s, quests: s.quests.map((x) => (x.id !== id ? x : day ? { ...x, days: { ...(x.days ?? {}), [day]: st } as Quest["days"] } : { ...x, status: st })),
+});
+
+/** The doer says "done". The other person has to confirm. */
+export function sendQuest(s: State, id: string): State {
+  const q = s.quests.find((x) => x.id === id);
+  if (!q || s.me !== q.doer || questToday(q) !== "open") return s;
+  const day = q.repeat === "daily" ? today() : undefined;
+  const out = addAsk(s, { kind: "quest", ref: q.id, day, text: q.title }, approver(s, q), q.emoji, `quest-sent|${q.title}`);
+  return out === s ? s : setQuest(out, q.id, day, "waiting");
+}
+
+/** The card giver offers stamps (the owner accepts), or the owner asks for stamps (the giver accepts). */
+export function askStamps(s: State, card: CardType, n: number, reason: string): State {
+  const giver = cardGiver(s, card);
+  if (n < 1 || (s.me !== giver && s.me !== card.owner)) return s;
+  const give = s.me === giver;
+  return addAsk(s, { kind: give ? "give" : "stamps", ref: card.id, n, text: reason }, give ? card.owner : giver,
+    card.emoji, `${give ? "ask-give" : "ask-stamps"}|${card.title}|${n}`);
+}
+
+export function askRedeem(s: State, card: CardType, r: Reward): State {
+  if (s.me !== card.owner || !canRedeem(s, card, r)) return s;
+  return addAsk(s, { kind: "redeem", ref: card.id, reward: r.id, text: r.name }, cardGiver(s, card), r.emoji, `ask-redeem|${card.title}|${r.name}`);
+}
+
+export function askCoupon(s: State, id: string): State {
+  const c = s.coupons?.find((x) => x.id === id);
+  if (!c || c.used || c.owner !== s.me) return s;
+  const to = c.from !== c.owner && real(s, c.from) ? c.from : otherThan(s, c.owner);
+  return addAsk(s, { kind: "coupon", ref: c.id, text: c.text }, to, "🎟️", `ask-coupon|${c.text}`);
+}
+
+const endAsk = (s: State, id: string, patch: Partial<Ask>): State =>
+  ({ ...s, asks: trimAsks((s.asks ?? []).map((a) => (a.id === id ? { ...a, ...patch } : a))) });
+
+/** The asker takes the request back. */
+export function cancelAsk(s: State, id: string): State {
+  const a = s.asks?.find((x) => x.id === id);
+  if (!a || a.state !== "wait" || a.from !== s.me) return s;
+  const out = endAsk(s, id, { state: "cancel" });
+  return a.kind === "quest" ? setQuest(out, a.ref, a.day, "open") : out;
+}
+
+/** True when a "yes" would still work (the quest exists, enough stamps are left...). */
+export function askValid(s: State, a: Ask): boolean {
+  if (a.kind === "quest") return s.quests.some((q) => q.id === a.ref);
+  if (a.kind === "coupon") return (s.coupons ?? []).some((c) => c.id === a.ref && !c.used);
+  const card = s.cards.find((c) => c.id === a.ref);
+  if (!card) return false;
+  if (a.kind !== "redeem") return true;
+  const r = card.rewards.find((x) => x.id === a.reward);
+  return !!r && canRedeem(s, card, r);
+}
+
+/** Answer a request. Only the person it was sent to can, and only once. This is the only way to pay out. */
+export function answerAsk(s: State, id: string, yes: boolean): State {
+  const a = s.asks?.find((x) => x.id === id);
+  if (!a || a.state !== "wait" || a.to !== s.me) return s;
+  if (!yes || !askValid(s, a)) {
+    const out = endAsk({ ...s, feed: log(s, "↩️", `ask-no|${a.text}`) }, id, { state: "no" });
+    return a.kind === "quest" ? setQuest(out, a.ref, a.day, "open") : out;
   }
-  return out;
+  const card = s.cards.find((c) => c.id === a.ref);
+  if (a.kind === "quest") {
+    const q = s.quests.find((x) => x.id === a.ref)!;
+    const got = questRewards(q).flatMap((r) => (r.kind === "gift" && r.text.trim() ? [r.text.trim()] : []));
+    const out = setQuest({ ...s, feed: log(s, "🏆", `quest-done|${q.title}`) }, q.id, a.day, "done");
+    return endAsk(giveRewards(out, q, a), id, { state: "yes", got });
+  }
+  if (a.kind === "coupon") {
+    const out = { ...s, coupons: s.coupons!.map((c) => (c.id === a.ref ? { ...c, used: Date.now() } : c)), feed: log(s, "🎟️", `coupon|${a.text}`) };
+    return endAsk(out, id, { state: "yes" });
+  }
+  if (a.kind === "redeem") return endAsk(redeem(s, card!, card!.rewards.find((r) => r.id === a.reward)!), id, { state: "yes" });
+  return endAsk(addStamps(s, card!, a.n ?? 1, a.text, a.kind === "give" ? a.from : a.to, a.id), id, { state: "yes" });
+}
+
+/** News for this person: answers to their requests and hearts they have not seen yet. */
+export function news(s: State, me: string) {
+  return {
+    answers: (s.asks ?? []).filter((a) => a.from === me && !a.ack && (a.state === "yes" || a.state === "no")),
+    hearts: s.hearts.filter((h) => h.to === me && h.from !== me && !h.ack),
+  };
+}
+export function ackNews(s: State, me: string): State {
+  const { answers, hearts } = news(s, me);
+  if (!answers.length && !hearts.length) return s;
+  const A = new Set(answers.map((x) => x.id)), H = new Set(hearts.map((x) => x.id));
+  return {
+    ...s, asks: s.asks?.map((a) => (A.has(a.id) ? { ...a, ack: true } : a)),
+    hearts: s.hearts.map((h) => (H.has(h.id) ? { ...h, ack: true } : h)),
+  };
 }
 
 export function upsertQuest(s: State, q: Quest): State {
   const exists = s.quests.some((x) => x.id === q.id);
   return exists
-    ? { ...s, quests: s.quests.map((x) => (x.id === q.id ? q : x)) }
+    // Progress is not part of the form: keep the live one, the other person may have pressed "done" meanwhile.
+    ? { ...s, quests: s.quests.map((x) => (x.id === q.id ? { ...q, status: x.status, days: x.days } : x)) }
     : {
       ...s, quests: [{ ...q, by: s.me, createdAt: Date.now() }, ...s.quests],
       feed: log(s, q.urgent ? "🚨" : "📜", `quest-new|${q.title}`),
@@ -203,31 +339,24 @@ export function questRewards(q: Quest): QuestReward[] {
   return out;
 }
 
-function giveRewards(s: State, q: Quest): State {
+function giveRewards(s: State, q: Quest, a: Ask): State {
   let out = s;
-  for (const r of questRewards(q)) {
+  questRewards(q).forEach((r, i) => {
+    const base = `${a.id}~${i}`;
     if (r.kind === "stamps") {
       const card = out.cards.find((c) => c.id === r.cardId);
-      if (card && r.n > 0) out = addStamps(out, card, r.n, q.title);
+      if (card && r.n > 0) out = addStamps(out, card, r.n, q.title, a.to, base);
     } else if (r.kind === "hearts") {
       const n = Math.max(0, Math.min(20, r.n));
-      const hs: Heart[] = Array.from({ length: n }, () => ({ id: uid(), at: Date.now(), from: q.giver, to: q.doer, text: q.title }));
+      // Already "seen": the answer pop-up tells about them.
+      const hs: Heart[] = Array.from({ length: n }, (_, k) => ({ id: `${base}~${k}`, at: Date.now(), from: a.to, to: a.from, text: q.title, ack: true }));
       out = { ...out, hearts: [...hs, ...out.hearts].slice(0, 500) };
     } else if (r.kind === "coupon" && r.text.trim()) {
-      const c: Coupon = { id: uid(), at: Date.now(), owner: q.doer, from: q.giver, text: r.text.trim() };
+      const c: Coupon = { id: base, at: Date.now(), owner: a.from, from: a.to, text: r.text.trim() };
       out = { ...out, coupons: [c, ...(out.coupons ?? [])] };
     }
-  }
+  });
   return out;
-}
-
-export function useCoupon(s: State, id: string): State {
-  const c = s.coupons?.find((x) => x.id === id);
-  if (!c) return s;
-  return {
-    ...s, coupons: s.coupons!.map((x) => (x.id === id ? { ...x, used: Date.now() } : x)),
-    feed: log(s, "🎟️", `coupon|${c.text}`),
-  };
 }
 
 /** Quests someone else made that this person has not looked at yet. */
@@ -330,7 +459,9 @@ export const removePlayer = (s: State, id: string): State => ({
   ...s, players: s.players.filter((p) => p.id !== id), accounts: (s.accounts ?? []).filter((a) => a.id !== id),
 });
 
-export const deleteQuest = (s: State, id: string): State => ({ ...s, quests: s.quests.filter((q) => q.id !== id) });
+export const deleteQuest = (s: State, id: string): State => ({
+  ...s, quests: s.quests.filter((q) => q.id !== id), asks: s.asks?.filter((a) => !(a.kind === "quest" && a.ref === id && a.state === "wait")),
+});
 
 export function sendHeart(s: State, to: string, text: string): State {
   const h: Heart = { id: uid(), at: Date.now(), from: s.me, to, text };
@@ -339,11 +470,13 @@ export function sendHeart(s: State, to: string, text: string): State {
 
 export function upsertCard(s: State, c: CardType): State {
   const exists = s.cards.some((x) => x.id === c.id);
-  return { ...s, cards: exists ? s.cards.map((x) => (x.id === c.id ? c : x)) : [...s.cards, c] };
+  const cards = exists ? s.cards.map((x) => (x.id === c.id ? c : x)) : [...s.cards, c];
+  return { ...s, cards, sheets: packAll(cards, s.sheets) }; // the number of slots may have changed
 }
 
 export const deleteCard = (s: State, id: string): State => ({
   ...s, cards: s.cards.filter((c) => c.id !== id), sheets: s.sheets.filter((x) => x.cardId !== id),
+  asks: s.asks?.filter((a) => !(a.ref === id && a.state === "wait")),
 });
 
 /* ---------- backup / move to another phone ---------- */
@@ -354,7 +487,7 @@ export function importCode(code: string): State | null {
   try {
     const txt = code.trim().startsWith("{") ? code : decodeURIComponent(escape(atob(code.trim())));
     const s = JSON.parse(txt) as State;
-    return s && s.version === 1 && Array.isArray(s.cards) ? s : null;
+    return s && s.version === 1 && Array.isArray(s.cards) ? { ...fix(s), epoch: uid(), rev: {} } : null;
   } catch { return null; }
 }
 

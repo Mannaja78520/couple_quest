@@ -1,13 +1,18 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { LANGS, TEXT, fmt, type Lang, type Text } from "./text";
 import {
-  fetchConfig, fromConfig, hasLogin, load, logIn, player, questFromLink, receiveQuest, save, unseenQuests,
+  ackNews, asksFor, fetchConfig, fromConfig, hasLogin, load, logIn, news, player, questFromLink, receiveQuest, save, unseenQuests,
   type FeedItem, type Session, type State,
 } from "./store";
 import { CardsView } from "./Cards";
 import { QuestsView } from "./Quests";
 import { HeartsView } from "./Hearts";
 import { SettingsView } from "./Settings";
+import { AskSheet, GainSheet, PopView, SheetHost, SureSheet, type Pop, type Sure } from "./Sheets";
+import { useNotices, usePair, type Pair } from "./live";
+import { stamp } from "./merge";
+import { pairKeyFrom } from "./sync";
+import { confetti } from "./fx";
 import { Ava, Icon, inkOf, timeAgo, type IconName } from "./ui";
 import { qaState, QA_MODES, type QaMode } from "./qa/worst";
 
@@ -18,6 +23,15 @@ export type Ctx = {
   toast: (msg: string) => void;
   replace: (s: State) => void;
   go: (tab: Tab) => void;
+  setLang: (l: Lang) => void;
+  logout: () => void;
+  /** Ask "are you sure?" first, then run. */
+  sure: (x: Sure) => void;
+  /** The short bouncing card after a request or a "yes". */
+  pop: (x: Pop) => void;
+  /** Open the confirm pop-up of one request. */
+  openAsk: (id: string) => void;
+  pair: Pair;
 };
 
 const TABS: { id: Tab; icon: IconName; key: keyof Text }[] = [
@@ -53,6 +67,21 @@ function savedSession(s: State | null): Session | null {
   return null;
 }
 
+/** True while someone writes in a field, so no pop-up takes the keyboard away. */
+function useTyping() {
+  const [on, setOn] = useState(false);
+  useEffect(() => {
+    let wait = 0;
+    const field = (e: EventTarget | null) => e instanceof HTMLTextAreaElement || (e instanceof HTMLInputElement && !["radio", "checkbox", "button", "file", "color"].includes(e.type));
+    const go = (e: FocusEvent) => { if (field(e.target)) { clearTimeout(wait); setOn(true); } };
+    const end = (e: FocusEvent) => { if (field(e.target)) { clearTimeout(wait); wait = window.setTimeout(() => setOn(false), 600); } };
+    document.addEventListener("focusin", go);
+    document.addEventListener("focusout", end);
+    return () => { clearTimeout(wait); document.removeEventListener("focusin", go); document.removeEventListener("focusout", end); };
+  }, []);
+  return on;
+}
+
 export function App() {
   const [lang, setLang] = useState<Lang>(savedLang);
   const [s, setS] = useState<State | null>(() => (qa ? qaState(qa) : load()));
@@ -65,6 +94,25 @@ export function App() {
   const timer = useRef<number>(0);
   const linkDone = useRef(false);
   const t = TEXT[lang];
+  const [sure, setSure] = useState<(Sure & { id: number }) | null>(null);
+  const [asking, setAsking] = useState<string | null>(null);
+  const [later, setLater] = useState<ReadonlySet<string>>(() => new Set());
+  const [pop, setPop] = useState<(Pop & { id: number }) | null>(null);
+  const popTimer = useRef<number>(0);
+  const count = useRef(0);
+  const typing = useTyping();
+  const pair = usePair(s, setS, !!qa);
+  const meId = session ? (session.admin ? s?.me ?? null : session.id) : null;
+  useNotices(qa ? null : s, meId, t);
+
+  const ask = useCallback((x: Sure) => setSure({ ...x, id: ++count.current }), []);
+  const showPop = useCallback((x: Pop) => {
+    setPop({ ...x, id: ++count.current });
+    if (x.big) confetti(60);
+    clearTimeout(popTimer.current);
+    popTimer.current = window.setTimeout(() => setPop(null), x.big ? 1700 : 1300);
+  }, []);
+  useEffect(() => () => clearTimeout(popTimer.current), []);
 
   const start = useCallback(() => {
     setStatus("loading");
@@ -102,10 +150,26 @@ export function App() {
     const q = questFromLink(m[1], s);
     if (!q) { toast(t.badLink); return; }
     if (s.quests.some((x) => x.id === q.id)) { toast(t.already); return; }
-    setS(receiveQuest(s, q));
+    setS((cur) => (cur ? stamp(cur, receiveQuest({ ...cur, me: s.me }, q)) : cur));
     setTab("quests");
     toast(fmt(t.gotQuest, { title: q.title }));
   }, [s, session, t, toast]);
+
+  // The link that connects two phones (#pair=...). Works before log-in, because the log-in names come from the other phone.
+  const ready = !!s;
+  useEffect(() => {
+    if (!ready || qa) return;
+    const read = () => {
+      const key = pairKeyFrom(location.hash);
+      if (!key) return;
+      history.replaceState(null, "", location.pathname + location.search);
+      if (key === pair.key) { toast(t.pairSame); return; }
+      ask({ emoji: "🔗", title: t.pairJoin, body: t.pairJoinBody, yes: t.pairYes, run: () => { pair.join(key); showPop({ emoji: "🔗", text: t.pairJoined }); } });
+    };
+    read();
+    window.addEventListener("hashchange", read);
+    return () => window.removeEventListener("hashchange", read);
+  }, [ready, pair.key, pair.join, t, ask, toast, showPop]);
 
   if (!s) {
     return (
@@ -130,6 +194,10 @@ export function App() {
           if (!x.admin) setS((cur) => (cur ? { ...cur, me: x.id } : cur));
           setTab("quests");
         }} />
+        <SheetHost show={sure ? `s${sure.id}` : null} onClose={() => setSure(null)}>
+          {sure && <SureSheet key={sure.id} ctx={{ t }} x={sure} onClose={() => setSure(null)} />}
+        </SheetHost>
+        <PopView x={pop} />
         {toastEl}
       </>
     );
@@ -139,12 +207,31 @@ export function App() {
   const view: State = session.admin || s.me === session.id ? s : { ...s, me: session.id };
   const ctx: Ctx = {
     s: view, t, lang, toast, session,
-    update: (f) => setS((cur) => (cur ? f(session.admin ? cur : { ...cur, me: session.id }) : cur)),
-    replace: (next) => setS(next),
+    update: (f) => setS((cur) => (cur ? stamp(cur, f(session.admin ? cur : { ...cur, me: session.id })) : cur)),
+    // All data changed at once: leave the pair first, or the other phone's data would mix back in.
+    replace: (next) => { pair.stop(); setS(next); },
+    sure: ask, pop: showPop, openAsk: setAsking, pair,
     go: (x) => { setTab(x); window.scrollTo({ top: 0 }); },
+    setLang,
+    logout: () => { setSession(null); setHelp(false); setSure(null); setAsking(null); setLater(new Set()); },
   };
   const me = player(view, view.me);
   const unseen = unseenQuests(view, view.me).length;
+  const asks = asksFor(view, view.me), todo = unseen + asks.length;
+
+  // One pop-up at a time: "are you sure?", then what they opened, then news, then requests that wait for an answer.
+  const opened = asks.find((a) => a.id === asking);
+  const quiet = typing || !!pop;
+  const fresh = news(view, view.me), hasNews = fresh.answers.length + fresh.hearts.length > 0;
+  const next = opened ?? (quiet || hasNews ? undefined : asks.find((a) => !later.has(a.id)));
+  const gains = !opened && !quiet && hasNews;
+  const sheet = sure ? `s${sure.id}` : next ? `a${next.id}` : gains ? "gain" : null;
+  const putOff = (id: string) => { setAsking(null); setLater((x) => new Set(x).add(id)); };
+  const closeSheet = () => {
+    if (sure) setSure(null);
+    else if (next) putOff(next.id);
+    else if (gains) ctx.update((x) => ackNews(x, x.me));
+  };
   const weakAdmin = session.admin && !hasLogin(s, "admin");
 
   return (
@@ -160,13 +247,9 @@ export function App() {
             ) : (
               <span className="me-chip"><Ava p={me} ink={inkOf(view, me.id)} size="sm" /><span className="name">{me.name}</span></span>
             )}
-            <select aria-label={t.language} value={lang} onChange={(e) => setLang(e.target.value as Lang)}>
-              {Object.entries(LANGS).map(([k, name]) => <option key={k} value={k}>{name}</option>)}
-            </select>
             <button aria-expanded={help} aria-label={help ? t.close : t.help} onClick={() => setHelp(!help)}>
               <Icon name={help ? "close" : "help"} />
             </button>
-            <button className="ghost" onClick={() => { setSession(null); setHelp(false); }}>{t.logout}</button>
           </div>
         </div>
         <div className="airmail" aria-hidden="true" />
@@ -175,12 +258,6 @@ export function App() {
       <main>
         {help && <div className="panel help pop">{t.helpBody.split("\n").map((l) => <p key={l}>{l}</p>)}</div>}
         {!saveOk && <p className="panel warn" role="alert">{t.saveError}</p>}
-        {weakAdmin && tab !== "settings" && (
-          <div className="panel warn news-warn" role="status">
-            <p>{t.adminWarn}</p>
-            <button className="small" onClick={() => { ctx.go("settings"); setTimeout(() => document.getElementById("pass-admin")?.focus(), 0); }}>{t.changeNow}</button>
-          </div>
-        )}
         <div key={tab} className="view">
           {tab === "quests" && <QuestsView ctx={ctx} />}
           {tab === "cards" && <CardsView ctx={ctx} />}
@@ -195,11 +272,18 @@ export function App() {
             onClick={() => ctx.go(x.id)}>
             <Icon name={x.icon} size={22} />
             <span>{t[x.key] as string}</span>
-            {x.id === "quests" && unseen > 0 && <span className="badge" aria-label={fmt(unseen === 1 ? t.newCountOne : t.newCount, { n: unseen })}>{unseen}</span>}
+            {x.id === "quests" && todo > 0 && <span className="badge" aria-label={fmt(t.todoCount, { n: todo })}>{todo}</span>}
+            {x.id === "settings" && weakAdmin && <span className="badge dot" role="img" aria-label={t.adminWarn} />}
           </button>
         ))}
       </nav>
       {qa && <QaBar mode={qa} />}
+      <SheetHost show={sheet} onClose={closeSheet}>
+        {sure ? <SureSheet key={sure.id} ctx={ctx} x={sure} onClose={() => setSure(null)} />
+          : next ? <AskSheet key={next.id} ctx={ctx} a={next} onLater={() => putOff(next.id)} />
+          : gains ? <GainSheet ctx={ctx} /> : null}
+      </SheetHost>
+      <PopView x={pop} />
       {toastEl}
     </>
   );
@@ -231,6 +315,9 @@ function Login({ s, t, lang, setLang, onIn }: {
     <main className="center">
       <form ref={form} className="login" onSubmit={submit} onAnimationEnd={() => form.current?.classList.remove("shake")}>
         <div className="panel postcard form">
+          <select className="lang-mini" aria-label={t.language} value={lang} onChange={(e) => setLang(e.target.value as Lang)}>
+            {Object.entries(LANGS).map(([k, name]) => <option key={k} value={k}>{name}</option>)}
+          </select>
           <div className="who-row" aria-hidden="true">
             {s.players.slice(0, 4).map((p) => <Ava key={p.id} p={p} ink={inkOf(s, p.id)} size="lg" />)}
           </div>
@@ -246,12 +333,8 @@ function Login({ s, t, lang, setLang, onIn }: {
           </label>
           {bad && <p className="err" role="alert">{t.loginBad}</p>}
           <button className="primary big wide" disabled={busy}>{t.loginBtn}</button>
-          <p className="hint">{t.loginHint}</p>
-          <p className="note-lock">{t.lockNote}</p>
+          <p className="muted small center-text">{t.loginHint}</p>
         </div>
-        <select aria-label={t.language} value={lang} onChange={(e) => setLang(e.target.value as Lang)}>
-          {Object.entries(LANGS).map(([k, name]) => <option key={k} value={k}>{name}</option>)}
-        </select>
       </form>
     </main>
   );
@@ -276,6 +359,11 @@ export function feedText(t: Text, s: State, f: FeedItem) {
     case "quest-sent": return fmt(t.fQuestSent, { by, title: a });
     case "quest-done": return fmt(t.fQuestDone, { title: a });
     case "heart": return fmt(t.fHeart, { by, text: a });
+    case "ask-give": return fmt(t.fAskGive, { by, card: a, n: b });
+    case "ask-stamps": return fmt(t.fAskStamps, { by, card: a, n: b });
+    case "ask-redeem": return fmt(t.fAskRedeem, { by, reward: b });
+    case "ask-coupon": return fmt(t.fAskCoupon, { by, text: a });
+    case "ask-no": return fmt(t.fAskNo, { by, text: a });
     case "coupon": return fmt(t.fCoupon, { by, text: a });
     default: return f.text;
   }

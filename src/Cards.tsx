@@ -1,152 +1,146 @@
-import { useRef, useState, type CSSProperties } from "react";
+import { useState, type CSSProperties } from "react";
 import type { Ctx } from "./App";
 import { fmt } from "./text";
-import { addStamps, canRedeem, cardSheets, player, redeem, removeStamp, useCoupon, type CardType, type Coupon, type Sheet } from "./store";
-import { Ava, inkOf, timeAgo } from "./ui";
-import { burst, confetti } from "./fx";
+import { askCoupon, askRedeem, askStamps, canRedeem, cardGiver, cardSheets, player, removeStamp, type CardType, type Coupon, type Sheet } from "./store";
+import { AskLine } from "./Sheets";
+import { Ava, inkOf, Stepper, timeAgo } from "./ui";
 
 const FRESH_MS = 2500;
 const cardStyle = (c: CardType) => ({ "--c": c.color } as CSSProperties);
+const waiting = (ctx: Ctx) => (ctx.s.asks ?? []).filter((a) => a.state === "wait");
 
 export function CardsView({ ctx }: { ctx: Ctx }) {
   const { s, t } = ctx;
   return (
     <>
+      <div className="list">{s.cards.map((c) => <CardFull key={c.id} ctx={ctx} card={c} />)}</div>
+      <Coupons ctx={ctx} />
       {s.rules.length > 0 && (
         <details className="panel rules">
           <summary>📋 {t.rules}</summary>
           <ol>{s.rules.map((r, i) => <li key={i}>{r}</li>)}</ol>
         </details>
       )}
-      <div className="list">{s.cards.map((c) => <CardFull key={c.id} ctx={ctx} card={c} />)}</div>
-      <Coupons ctx={ctx} />
     </>
   );
 }
 
-/** Coupons won from quests. The owner taps "use" when the partner pays it back. */
 function Coupons({ ctx }: { ctx: Ctx }) {
   const { s, t, lang } = ctx;
   const all = s.coupons ?? [];
-  const open = all.filter((c) => !c.used);
-  const used = all.filter((c) => c.used).slice(0, 10);
-  const item = (c: Coupon) => {
-    const from = player(s, c.from);
-    return (
-      <li key={c.id} className={`coupon${c.used ? " used" : ""}`}>
-        <span className="c-emoji" aria-hidden="true">🎟️</span>
-        <div className="grow">
-          <p className="c-text">{c.text}</p>
-          <p className="q-who muted small"><Ava p={from} ink={inkOf(s, c.from)} size="sm" /> {from.name} · {timeAgo(c.used ?? c.at, lang)}</p>
-        </div>
-        {c.used ? <span className="chip ok">{t.usedCoupon}</span> : c.owner === s.me ? (
-          <button className="small" onClick={() => { ctx.update((x) => useCoupon(x, c.id)); ctx.toast(fmt(t.couponUsed, { text: c.text })); }}>{t.useCoupon}</button>
-        ) : null}
-      </li>
-    );
+  if (all.length === 0) return null;
+  const open = all.filter((c) => !c.used), used = all.filter((c) => c.used).slice(0, 10);
+  const use = (c: Coupon) => {
+    const to = player(s, c.from !== c.owner ? c.from : s.players.find((p) => p.id !== c.owner)?.id ?? "").name;
+    ctx.sure({
+      emoji: "🎟️", title: t.sureCoupon, body: fmt(t.sureAskBody, { title: c.text, name: to }), yes: t.yesSend,
+      run: () => { ctx.update((x) => askCoupon(x, c.id)); ctx.pop({ emoji: "📨", text: fmt(t.popSent, { name: to }) }); },
+    });
   };
   return (
     <section>
       <h2 className="sec">🎟️ {t.coupons} <span className="count-num">{open.length}</span></h2>
-      {all.length === 0 ? <p className="panel state muted">{t.couponsEmpty}</p> : (
-        <ul className="coupons">{open.map(item)}{used.map(item)}</ul>
-      )}
+      <ul className="coupons">
+        {[...open, ...used].map((c) => {
+          const owner = player(s, c.owner), ask = waiting(ctx).find((a) => a.kind === "coupon" && a.ref === c.id);
+          return (
+            <li key={c.id} className={`coupon${c.used ? " used" : ""}`}>
+              <span className="c-emoji" aria-hidden="true">🎟️</span>
+              <div className="grow">
+                <p className="c-text">{c.text}</p>
+                <p className="q-who muted small"><Ava p={owner} ink={inkOf(s, c.owner)} size="sm" /> {owner.name} · {timeAgo(c.used ?? c.at, lang)}</p>
+              </div>
+              {c.used ? <span className="chip ok">{t.usedCoupon}</span> : ask ? <AskLine ctx={ctx} a={ask} />
+                : c.owner === s.me && <button className="small" onClick={() => use(c)}>{t.useCoupon}</button>}
+            </li>
+          );
+        })}
+      </ul>
     </section>
   );
 }
 
-function CardFull({ ctx, card }: { ctx: Ctx; card: CardType }) {
-  const { s, t } = ctx;
+/** The giver offers stamps, or the collector asks for them. Either way the other person has to accept. */
+function StampForm({ ctx, card, giving, to }: { ctx: Ctx; card: CardType; giving: boolean; to: string }) {
+  const { t } = ctx;
   const [reason, setReason] = useState("");
-  const [count, setCount] = useState(1);
-  const [err, setErr] = useState("");
-  const [picked, setPicked] = useState<string | null>(null);
-  const btn = useRef<HTMLButtonElement>(null);
-  const sheets = cardSheets(s, card);
-  const owner = player(s, card.owner);
-  const giver = player(s, card.giver);
-  const isGiver = s.me === card.giver;
-  const isOwner = s.me === card.owner;
-  const last = sheets[sheets.length - 1];
-  const lastStamp = last.stamps[last.stamps.length - 1];
-  const pickedStamp = sheets.flatMap((x) => x.stamps).find((x) => x.id === picked);
-
-  const stamp = () => {
-    if (!reason.trim()) { setErr(t.needReason); return; }
-    setErr("");
-    ctx.update((x) => addStamps(x, card, count, reason.trim()));
-    burst(btn.current, [card.emoji, "✨", "💫"], 14);
-    ctx.toast(`${card.emoji} +${count} · ${reason.trim()}`);
-    setReason(""); setCount(1);
+  const [n, setN] = useState(1);
+  const [bad, setBad] = useState(false);
+  const submit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const why = reason.trim();
+    if (!why) return setBad(true);
+    ctx.sure({
+      emoji: card.emoji, title: fmt(giving ? t.sureGive : t.sureAsk, { name: to, n }), body: `${card.title} · ${why}`, yes: t.yesSend,
+      run: () => {
+        ctx.update((x) => askStamps(x, card, n, why));
+        ctx.pop({ emoji: "📨", text: fmt(t.popSent, { name: to }) });
+        setReason(""); setN(1);
+      },
+    });
   };
+  return (
+    <form className="stamp-form" onSubmit={submit}>
+      <label className="field grow"><span>{t.reason}</span>
+        <input value={reason} maxLength={120} placeholder={t.reasonPh} aria-invalid={bad} enterKeyHint="send" onChange={(e) => { setReason(e.target.value); setBad(false); }} /></label>
+      <div className="field"><span>{t.count}</span><Stepper value={n} label={t.count} onChange={setN} /></div>
+      <button className="primary stamp-btn">{card.emoji} {giving ? t.giveBtn : t.askBtn}</button>
+      {bad && <p className="err small" role="alert">{t.needReason}</p>}
+    </form>
+  );
+}
+
+function CardFull({ ctx, card }: { ctx: Ctx; card: CardType }) {
+  const { s, t, lang } = ctx;
+  const [picked, setPicked] = useState<string | null>(null);
+  const giverId = cardGiver(s, card) ?? card.giver;
+  const owner = player(s, card.owner), giver = player(s, giverId);
+  const giving = s.me === giverId, mine = s.me === card.owner;
+  const sheets = cardSheets(s, card), stamps = sheets.flatMap((x) => x.stamps);
+  const last = stamps[stamps.length - 1], show = stamps.find((x) => x.id === picked);
+  const asks = waiting(ctx).filter((a) => a.ref === card.id);
+  const moving = asks.filter((a) => a.kind === "give" || a.kind === "stamps");
+  const other = giving ? owner.name : giver.name;
 
   return (
     <article className="card" style={cardStyle(card)}>
       <header className="card-head">
         <span className="card-emoji" aria-hidden="true">{card.emoji}</span>
-        <div>
-          <h2>{card.title}</h2>
-          <p className="muted small">{fmt(t.collects, { owner: `${owner.emoji} ${owner.name}`, giver: `${giver.emoji} ${giver.name}` })}</p>
-        </div>
+        <div className="grow"><h2>{card.title}</h2><p className="muted small">{fmt(t.collects, { owner: owner.name, giver: giver.name })}</p></div>
       </header>
-      <p className="earn">{card.howToEarn}</p>
+      {card.howToEarn && <p className="earn">{card.howToEarn}</p>}
+      {sheets.map((x, i) => <SheetView key={x.id} ctx={ctx} card={card} sheet={x} index={i} picked={picked} pick={setPicked} />)}
+      {show && <p className="stamp-info pop">{show.reason} · {player(s, show.by).name} · {new Date(show.at).toLocaleDateString(lang)}</p>}
 
-      {sheets.map((sh, i) => <SheetView key={sh.id} ctx={ctx} card={card} sheet={sh} index={i} picked={picked} pick={setPicked} />)}
-
-      {pickedStamp && (
-        <p className="stamp-info pop">
-          {card.emoji} {pickedStamp.reason} · <span className="muted">{player(s, pickedStamp.by).name} · {new Date(pickedStamp.at).toLocaleDateString()}</span>
-        </p>
+      {moving.map((a) => <div key={a.id} className="ask-row"><span className="grow small">{card.emoji} +{a.n ?? 1} · {a.text}</span><AskLine ctx={ctx} a={a} /></div>)}
+      {moving.length === 0 && giving && <StampForm ctx={ctx} card={card} giving to={other} />}
+      {moving.length === 0 && mine && !giving && (
+        <details className="ask-fold"><summary>🙋 {t.askMore}</summary><StampForm ctx={ctx} card={card} giving={false} to={other} /></details>
       )}
-
-      {isGiver ? (
-        <div className="stamp-form">
-          <label className="field grow">
-            <span>{t.reason}</span>
-            <input value={reason} placeholder={t.reasonPh} maxLength={120}
-              onChange={(e) => { setReason(e.target.value); if (err) setErr(""); }}
-              onKeyDown={(e) => { if (e.key === "Enter") stamp(); }} aria-invalid={!!err} />
-          </label>
-          <div className="field">
-            <span>{t.count}</span>
-            <div className="stepper">
-              <button aria-label="-" onClick={() => setCount(Math.max(1, count - 1))}>−</button>
-              <output aria-live="polite">{count}</output>
-              <button aria-label="+" onClick={() => setCount(Math.min(card.slots, count + 1))}>+</button>
-            </div>
-          </div>
-          <button ref={btn} className="primary stamp-btn" onClick={stamp}>{card.emoji} {t.stampBtn}</button>
-          {err && <p className="err small" role="alert">{err}</p>}
-          {lastStamp && (
-            <button className="ghost small" onClick={() => ctx.update((x) => removeStamp(x, last.id, lastStamp.id))}>↩ {t.undo}</button>
-          )}
-        </div>
-      ) : <p className="hint small">✋ {fmt(t.onlyGiver, { giver: `${giver.emoji} ${giver.name}` })}</p>}
+      {!giving && !mine && <p className="muted small">✋ {fmt(t.onlyGiver, { giver: giver.name })}</p>}
+      {giving && last && (
+        <button className="ghost small undo" onClick={() => ctx.sure({
+          emoji: "↩️", title: t.sureUndo, body: last.reason, yes: t.undo, run: () => ctx.update((x) => removeStamp(x, card.id, last.id)),
+        })}>↩ {t.undo}</button>
+      )}
 
       {card.rewards.length > 0 && (
         <>
           <h3>{t.rewards}</h3>
           <ul className="rewards">
             {card.rewards.map((r) => {
-              const ok = canRedeem(s, card, r);
+              const ok = canRedeem(s, card, r), ask = asks.find((a) => a.kind === "redeem" && a.reward === r.id);
               return (
                 <li key={r.id} className={ok ? "ready" : ""}>
                   <span className="r-emoji" aria-hidden="true">{r.emoji}</span>
-                  <div className="grow">
-                    <strong>{r.name}</strong>
-                    <p className="muted small">{fmt(r.unit === "sheets" ? t.needSheets : t.needStamps, { n: r.need })}</p>
-                  </div>
-                  {isOwner ? (
-                    <button className={ok ? "primary" : ""} disabled={!ok} title={ok ? "" : t.notEnough}
-                      onClick={(e) => {
-                        ctx.update((x) => redeem(x, card, r));
-                        burst(e.currentTarget, [r.emoji, "🎉", "💖"], 20);
-                        confetti();
-                        ctx.toast(fmt(t.redeemed, { name: r.name }));
-                      }}>
-                      {ok ? t.redeem : t.notEnough}
-                    </button>
-                  ) : <span className="muted small">{fmt(t.onlyOwner, { owner: owner.name })}</span>}
+                  <div className="grow"><strong>{r.name}</strong>
+                    <p className="muted small">{fmt(r.unit === "sheets" ? (r.need === 1 ? t.needSheetsOne : t.needSheets) : r.need === 1 ? t.needStampsOne : t.needStamps, { n: r.need })}</p></div>
+                  {ask ? <AskLine ctx={ctx} a={ask} />
+                    : mine ? <button className={ok ? "primary" : ""} disabled={!ok} onClick={() => ctx.sure({
+                        emoji: r.emoji, title: t.sureRedeem, body: fmt(t.sureAskBody, { title: r.name, name: giver.name }), yes: t.yesSend,
+                        run: () => { ctx.update((x) => askRedeem(x, card, r)); ctx.pop({ emoji: "📨", text: fmt(t.popSent, { name: giver.name }) }); },
+                      })}>{ok ? t.redeem : t.notEnough}</button>
+                    : ok && <span className="muted small">{fmt(t.onlyOwner, { owner: owner.name })}</span>}
                 </li>
               );
             })}

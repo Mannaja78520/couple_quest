@@ -1,6 +1,6 @@
 // Dev-only test data for the ?data= switch (see QaBar in App.tsx). Never saved, never shipped as real data.
 // All names and emails here are made up.
-import type { CardType, Quest, State } from "../store";
+import { today, type CardType, type Quest, type State } from "../store";
 
 export const QA_MODES = ["demo", "worst", "empty"] as const;
 export type QaMode = (typeof QA_MODES)[number];
@@ -36,6 +36,10 @@ function demo(): State {
     q({ id: "q1", emoji: "🍳", title: "Cook breakfast", urgent: true, rewards: [{ kind: "hearts", n: 3 }] }),
     q({ id: "q2", emoji: "🧹", title: "Clean the room", rewards: [{ kind: "stamps", cardId: "good", n: 2 }] }),
     q({ id: "q3", emoji: "🚶", title: "Evening walk", repeat: "daily", doer: "b", giver: "a", by: "a" }),
+  ];
+  s.asks = [
+    { id: "k1", at: now - 60_000, kind: "give", from: "b", to: "a", ref: "good", n: 2, text: "You made dinner", state: "wait" },
+    { id: "k2", at: now - 2 * H, kind: "stamps", from: "a", to: "b", ref: "good", n: 1, text: "Washed the dishes", state: "wait" },
   ];
   s.feed = [{ id: "f1", at: now - H, by: "b", emoji: "📜", text: "quest-new|Cook breakfast" }];
   return s;
@@ -79,6 +83,14 @@ function worst(): State {
       repeat: "once", rewardText: "", stamps: 0, cardId: "", by: i % 2 ? "b" : "a", createdAt: now - i * H,
       rewards: [{ kind: "hearts", n: (i % 5) + 1 }],
     });
+  s.asks = [
+    { id: "k1", at: now - 60_000, kind: "quest", from: "b", to: "a", ref: "w2", day: today(), text: "Supercalifragilisticexpialidocious-shopping-list-item", state: "wait" },
+    { id: "k2", at: now - H, kind: "stamps", from: "b", to: "a", ref: "good", n: 99, text: long, state: "wait" },
+    { id: "k3", at: now - H, kind: "quest", from: "a", to: "b", ref: "w3", text: "อ่านหนังสือด้วยกัน", state: "wait" },
+    { id: "k4", at: now - 3 * H, kind: "stamps", from: "a", to: "b", ref: "good", n: 1, text: long, state: "yes" },
+    { id: "k5", at: now - 4 * H, kind: "quest", from: "a", to: "b", ref: "w4", text: "Write a letter", state: "yes", got: [long] },
+    { id: "k6", at: now - 5 * H, kind: "coupon", from: "a", to: "b", ref: "c2", text: "Massage", state: "no" },
+  ];
   s.coupons = [
     { id: "c1", at: now - H, owner: "a", from: "b", text: "One full day where you choose every meal, every movie and every place we go" },
     { id: "c2", at: now - 9 * H, owner: "a", from: "b", text: "Massage", used: now - 2 * H },

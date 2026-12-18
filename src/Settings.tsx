@@ -5,36 +5,44 @@ import {
   setEmail, setLogin, uid, upsertCard, userTaken, type CardType, type Reward,
 } from "./store";
 import { Ava, Icon, inkOf } from "./ui";
+import { LANGS, type Lang } from "./text";
+import { PairPanel } from "./Share";
+import { canNotify, notifyBlocked, notifyOn, setNotify } from "./notify";
 
 export function SettingsView({ ctx }: { ctx: Ctx }) {
-  const { s, t, session } = ctx;
-  const [rules, setRules] = useState(s.rules.join("\n"));
+  const { s, t, session, lang } = ctx;
+  const [rules, setRules] = useState<string | null>(null); // null = not typing, show the saved rules
   const [open, setOpen] = useState<string | null>(null);
 
   return (
     <>
-      {session.admin ? (
-        <>
-          <AdminPanel ctx={ctx} />
-          <section className="panel form">
-            <h2>{t.accounts}</h2>
-            {s.players.map((p) => <PersonEditor key={p.id} ctx={ctx} id={p.id} admin />)}
-            <button onClick={() => ctx.update(addPlayer)}><Icon name="plus" /> {t.addPerson}</button>
-            <p className="muted small">{t.lockNote}</p>
-          </section>
-        </>
-      ) : (
-        <section className="panel form">
-          <h2>{t.myAccount}</h2>
-          <PersonEditor ctx={ctx} id={session.id} />
-          <p className="muted small">{t.lockNote}</p>
-        </section>
-      )}
+      <section className="panel form">
+        <h2>{t.general}</h2>
+        <div className="gen-row">
+          <label className="field"><span>{t.language}</span>
+            <select value={lang} onChange={(e) => ctx.setLang(e.target.value as Lang)}>
+              {Object.entries(LANGS).map(([k, name]) => <option key={k} value={k}>{name}</option>)}
+            </select></label>
+          <button onClick={ctx.logout}>{t.logout}</button>
+        </div>
+      </section>
+
+      <section className="panel form" id="pair">
+        <h2>🔗 {t.pairTitle}</h2>
+        <PairPanel ctx={ctx} />
+      </section>
+      <NotePanel ctx={ctx} />
 
       <section className="panel form">
-        <h2>{t.rulesEdit}</h2>
-        <textarea rows={6} value={rules} onChange={(e) => setRules(e.target.value)}
-          onBlur={() => ctx.update((x) => ({ ...x, rules: rules.split("\n").map((r) => r.trim()).filter(Boolean) }))} />
+        <h2>{session.admin ? t.accounts : t.myAccount}</h2>
+        {session.admin ? (
+          <>
+            <AdminPanel ctx={ctx} />
+            {s.players.map((p) => <PersonEditor key={p.id} ctx={ctx} id={p.id} admin />)}
+            <button onClick={() => ctx.update(addPlayer)}><Icon name="plus" /> {t.addPerson}</button>
+          </>
+        ) : <PersonEditor ctx={ctx} id={session.id} />}
+        <p className="muted small">{t.lockNote}</p>
       </section>
 
       <section className="panel form">
@@ -56,8 +64,34 @@ export function SettingsView({ ctx }: { ctx: Ctx }) {
         }}>＋ {t.addCard}</button>
       </section>
 
+      <details className="panel fold">
+        <summary>{t.rulesEdit}</summary>
+        <textarea rows={6} aria-label={t.rulesEdit} value={rules ?? s.rules.join("\n")} onChange={(e) => setRules(e.target.value)}
+          onBlur={() => {
+            if (rules === null) return;
+            const next = rules.split("\n").map((r) => r.trim()).filter(Boolean);
+            if (next.join("\n") !== s.rules.join("\n")) ctx.update((x) => ({ ...x, rules: next }));
+            setRules(null);
+          }} />
+      </details>
+
       <DataPanel ctx={ctx} />
     </>
+  );
+}
+
+/** Turn this device's own notifications on or off. The browser asks for permission, so it must start from a tap. */
+function NotePanel({ ctx: { t } }: { ctx: Ctx }) {
+  const [on, setOn] = useState(notifyOn);
+  const hint = !canNotify() ? t.noteNone : notifyBlocked() ? t.noteBlocked : t.noteHint;
+  return (
+    <section className="panel form">
+      <h2>🔔 {t.noteTitle}</h2>
+      <p className="muted small" role="status">{on ? `✓ ${t.noteIsOn}. ` : ""}{hint}</p>
+      {canNotify() && !notifyBlocked() && (
+        <button className={on ? "" : "primary"} onClick={() => setNotify(!on).then(setOn, () => setOn(false))}>{on ? t.noteOff : t.noteOn}</button>
+      )}
+    </section>
   );
 }
 
@@ -112,12 +146,17 @@ function LoginForm({ ctx, id, canRename }: { ctx: Ctx; id: string; canRename: bo
 function AdminPanel({ ctx }: { ctx: Ctx }) {
   const { s, t } = ctx;
   const weak = !hasLogin(s, "admin");
+  // Open at first only while the default password is still in use; the prop never changes after that.
+  const [startOpen] = useState(weak);
   return (
-    <section className={`panel form${weak ? " warn" : ""}`}>
-      <h2>🔑 {t.admin}</h2>
-      {weak && <p>{t.adminWarn}</p>}
-      <LoginForm ctx={ctx} id="admin" canRename />
-    </section>
+    <details className={`fold person${weak ? " warn" : ""}`} open={startOpen}>
+      <summary>
+        <span className="ava" aria-hidden="true">🔑</span>
+        <span className="grow"><strong>{t.admin}</strong>
+          {weak && <span className="small block warn-text">{t.adminWarn}</span>}</span>
+      </summary>
+      <div className="fold-body"><LoginForm ctx={ctx} id="admin" canRename /></div>
+    </details>
   );
 }
 
@@ -128,15 +167,17 @@ function PersonEditor({ ctx, id, admin }: { ctx: Ctx; id: string; admin?: boolea
   const [email, setEmailText] = useState(emailOf(s, id) ?? "");
   const setP = (patch: Partial<typeof p>) => ctx.update((x) => ({ ...x, players: x.players.map((y) => (y.id === id ? { ...y, ...patch } : y)) }));
   const logged = hasLogin(s, id);
+  const [startOpen] = useState(!admin);
   return (
-    <div className="person">
-      <div className="person-head">
-        <Ava p={p} ink={inkOf(s, id)} size="lg" />
-        <div className="grow">
+    <details className="fold person" open={startOpen}>
+      <summary>
+        <Ava p={p} ink={inkOf(s, id)} />
+        <span className="grow">
           <strong>{p.name}</strong>
-          <p className={`small ${logged ? "ok-text" : "muted"}`}>{logged ? `✓ ${t.hasLogin}` : t.noLogin}</p>
-        </div>
-      </div>
+          <span className={`small block ${logged ? "ok-text" : "muted"}`}>{logged ? `✓ ${t.hasLogin}` : t.noLogin}</span>
+        </span>
+      </summary>
+      <div className="fold-body">
       <label className="field"><span>{t.name}</span>
         <input value={p.name} maxLength={30} onChange={(e) => setP({ name: e.target.value })} /></label>
       <div className="field"><span>{t.avatar}</span>
@@ -163,7 +204,8 @@ function PersonEditor({ ctx, id, admin }: { ctx: Ctx; id: string; admin?: boolea
         <button className={`ghost small${sure ? " danger" : ""}`} onBlur={() => setSure(false)}
           onClick={() => (sure ? ctx.update((x) => removePlayer(x, id)) : setSure(true))}>{sure ? t.sure : t.removePerson}</button>
       )}
-    </div>
+      </div>
+    </details>
   );
 }
 
@@ -254,8 +296,9 @@ function DataPanel({ ctx }: { ctx: Ctx }) {
   };
 
   return (
-    <section className="panel form">
-      <h2>{t.data}</h2>
+    <details className="panel fold">
+      <summary>{t.data}</summary>
+      <div className="fold-body">
       <div className="q-actions">
         <button className="primary" onClick={copy}>📋 {t.copyCode}</button>
         <button onClick={download}>⬇️ {t.download}</button>
@@ -281,6 +324,7 @@ function DataPanel({ ctx }: { ctx: Ctx }) {
         }}>{sure ? t.resetSure : t.reset}</button>
       </div>
       {msg && <p className="small" role="status">{msg}</p>}
-    </section>
+      </div>
+    </details>
   );
 }
