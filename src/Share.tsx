@@ -27,7 +27,7 @@ export function ShareButtons({ ctx, text, subject, link, mail = "", post }: {
       <div className="share-actions">
         {canShare && (
           <button className="primary wide" onClick={() => navigator.share({ title: subject, text }).catch(() => {})}>
-            <Icon name="parcel" /> {t.shareBtn}
+            <Icon name="share" /> {t.shareBtn}
           </button>
         )}
         <a className="btn" href={`https://line.me/R/msg/text/?${encodeURIComponent(text)}`} {...out}>💬 LINE</a>

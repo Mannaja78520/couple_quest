@@ -188,7 +188,7 @@ function QuestForm({ ctx, initial, onDone }: { ctx: Ctx; initial: Quest; onDone:
         {s.players.map((p) => (
           <label key={p.id} className={q.doer === p.id ? "on" : ""}>
             <input type="radio" name="doer" checked={q.doer === p.id} onChange={() => pickDoer(p.id)} />
-            <Ava p={p} ink={inkOf(s, p.id)} /> <span>{p.name}</span>
+            <Ava p={p} ink={inkOf(s, p.id)} size="sm" /> <span>{p.name}</span>
           </label>
         ))}
       </fieldset>

@@ -39,6 +39,7 @@ const PATHS = {
   chevron: <path d="m6 9 6 6 6-6" />,
   copy: <><rect x="8.5" y="8.5" width="11.5" height="11.5" rx="2" /><path d="M15.5 8.5V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v9.5a1 1 0 0 0 1 1h3.5" /></>,
   download: <path d="M12 4v11m-5-5 5 5 5-5M5 20h14" />,
+  share: <><circle cx="18" cy="5" r="2.5" /><circle cx="6" cy="12" r="2.5" /><circle cx="18" cy="19" r="2.5" /><path d="m8.2 10.7 7.6-4.4M8.2 13.3l7.6 4.4" /></>,
   upload: <path d="M12 20V9m-5 5 5-5 5 5M5 4h14" />,
   refresh: <path d="M20 12a8 8 0 1 1-2.4-5.7M20 4v5h-5" />,
   undo: <path d="M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11" />,
