@@ -35,3 +35,21 @@ export async function notify(title: string, body: string, tag: string) {
     await reg.showNotification(title, { body, tag, icon: "./icon-192.png", badge: "./badge-96.png", data: { url } });
   } catch { /* the pop-up in the app still tells them */ }
 }
+
+/* ---------- closed-app alerts through the free ntfy app (ntfy.sh) ---------- */
+// A web page can't wake a closed phone by itself. The ntfy app can: each person subscribes to their own secret topic,
+// and the other phone posts a short "who did what" line there. ntfy.sh is a public free server: never send real content.
+
+export const newTopic = () => `cq${Array.from(crypto.getRandomValues(new Uint8Array(12)), (x) => x.toString(16).padStart(2, "0")).join("")}`;
+export const topicLink = (topic: string) => `https://ntfy.sh/${topic}`;
+
+export async function ntfy(topic: string, message: string): Promise<boolean> {
+  const home = location.origin + location.pathname;
+  try {
+    const r = await fetch("https://ntfy.sh/", {
+      method: "POST",
+      body: JSON.stringify({ topic, title: "Couple Quest", message, click: home, icon: new URL("icon-192.png", home).href, tags: ["love_letter"] }),
+    });
+    return r.ok;
+  } catch { return false; }
+}

@@ -72,6 +72,7 @@ export type State = Config & {
   sheet?: SheetLink;             // the couple's own Google Sheet that keeps a copy of everything (see sheet.ts)
   chat?: Msg[];                  // oldest first
   chatSeen?: Record<string, number>; // player id -> time of the newest message they have seen
+  push?: Record<string, string>; // player id -> their secret ntfy topic for closed-app alerts (see notify.ts)
 };
 
 const KEY = "couple-quest-v1";
@@ -601,4 +602,11 @@ export const clearChat = (s: State): State => ({ ...s, chat: [] });
 export function seeChat(s: State, me: string): State {
   const newest = chatOf(s).reduce((t, m) => Math.max(t, m.at), 0);
   return newest > (s.chatSeen?.[me] ?? 0) ? { ...s, chatSeen: { ...(s.chatSeen ?? {}), [me]: newest } } : s;
+}
+
+/** Turn closed-app alerts on (a topic) or off (null) for one person. */
+export function setPush(s: State, id: string, topic: string | null): State {
+  const push = { ...(s.push ?? {}) };
+  if (topic) push[id] = topic; else delete push[id];
+  return { ...s, push };
 }

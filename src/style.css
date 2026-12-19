@@ -468,6 +468,8 @@ details.panel.fold > textarea { margin-top: 12px; }
   button.small { min-height: 40px; }
   .login .lang-mini, .top-actions select { font-size: 16px; min-height: 40px; }
 }
+code.topic { font-size: 14px; padding: 10px 12px; border-radius: var(--r-sm); background: var(--soft); overflow-wrap: anywhere; align-self: center; }
+
 /* ---------- chat ---------- */
 main.chat-on { padding-bottom: calc(150px + env(safe-area-inset-bottom, 0px)); }
 .chat { display: flex; flex-direction: column; gap: 8px; }

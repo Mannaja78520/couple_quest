@@ -18,6 +18,7 @@ const th = {
     "ตั้งค่า: ภาษา ออกจากระบบ บัญชี บัตร กติกา และสำรองข้อมูล แอดมินเริ่มต้นคือ admin / admin123 ควรเปลี่ยน",
     "สองเครื่องเห็นกันได้เมื่อเชื่อมแล้ว: ตั้งค่า > เชื่อมสองเครื่อง ส่งลิงก์ให้แฟนเปิดครั้งเดียว เปิดแจ้งเตือนได้ที่ตั้งค่า ล็อกอินกันแค่คนใช้เครื่องร่วมกัน",
     "ค่าเริ่มต้นอยู่ในไฟล์ public/data/couple.json แก้บน GitHub ได้เลย ไม่ต้อง compile",
+    "แจ้งเตือน: ตั้งค่า > การแจ้งเตือน ซ่อนข้อความได้ ถ้าอยากให้เด้งตอนปิดแอป ใช้ 'แจ้งเตือนตอนปิดแอป' กับแอป ntfy",
     "แชท: พิมพ์แล้วกด Enter หรือปุ่มส่ง ปุ่มหน้ายิ้มคือสติ๊กเกอร์ แตะข้อความเพื่อกดอีโมจิ ตอบกลับ คัดลอก หรือลบข้อความของตัวเอง แตะสองครั้งส่ง ❤️ ปุ่ม 'ลบแชททั้งหมด' ลบทุกข้อความของทั้งสองคน",
   ].join("\n"),
   hello: "สวัสดี {name}", todayQuests: "เควสวันนี้", myCards: "บัตรของเรา", feed: "ความเคลื่อนไหว",
@@ -92,6 +93,10 @@ const th = {
   nPrivNews: "{name} มีอัปเดตใหม่", nPrivAsk: "{name} ส่งคำขอมา", nPrivAnswer: "{name} ตอบคำขอแล้ว", nPrivQuest: "{name} ส่งเควสมา", nPrivUrgent: "🚨 {name} ส่งเควสด่วนมา",
   nReact: "{name} กด {e} ให้ข้อความของคุณ", nUrgent: "🚨 เควสด่วนจาก {name}", notePreview: "แสดงข้อความในแจ้งเตือน",
   notePreviewHint: "ปิดไว้ จะขึ้นแค่ว่า \"{name} ส่งข้อความมา\" คนข้างๆ จะไม่เห็นว่าคุยอะไรกัน ตั้งแยกแต่ละเครื่อง",
+  ntfyTitle: "แจ้งเตือนตอนปิดแอป", ntfyHint: "เว็บเด้งเองได้แค่ตอนเปิดค้างไว้ ถ้าอยากให้เด้งตอนปิดแอปด้วย ให้ใช้แอป ntfy ฟรี เปิดที่เครื่องของตัวเอง แจ้งเตือนจะขึ้นแค่ \"ชื่อแฟน ส่งข้อความมา\" ไม่มีเนื้อหาแชทหลุดออกไป",
+  ntfyOn: "เปิดแจ้งเตือนตอนปิดแอป", ntfyOff: "ปิดแจ้งเตือนตอนปิดแอป", ntfyStep1: "ลงแอป ntfy (Android / iPhone):", ntfyStep2: "ในแอป ntfy กด + (Subscribe) แล้ววางชื่อหัวข้อด้านล่าง เซิร์ฟเวอร์ใช้ค่าเดิม ntfy.sh",
+  ntfyStep3: "กด 'ส่งทดสอบ' ถ้าแจ้งเตือนขึ้นก็ใช้ได้แล้ว", ntfyCopy: "คัดลอก", ntfyCopied: "คัดลอกชื่อหัวข้อแล้ว", ntfyOpen: "เปิดหัวข้อนี้", ntfyTest: "ส่งทดสอบ",
+  ntfySent: "ส่งทดสอบแล้ว ดูแจ้งเตือนในมือถือ", ntfyFail: "ส่งไม่ได้ ตรวจเน็ตแล้วลองใหม่", ntfyTheirsOn: "{name} เปิดไว้แล้ว เวลาคุณกดอะไรให้ {name} จะเด้งที่มือถือเขาทันที", ntfyTheirsOff: "{name} ยังไม่ได้เปิด ให้ {name} เปิดที่ตั้งค่าในเครื่องของเขา",
 };
 
 type T = typeof th;
@@ -111,6 +116,7 @@ const en: T = {
     "Settings: language, log out, accounts, cards, rules and backup. The first admin is admin / admin123; change it.",
     "Two phones see each other after you connect them: Settings > Connect two phones, then your partner opens the link once. Notifications are in Settings too. Log-in only separates people sharing a phone.",
     "Defaults live in public/data/couple.json. Edit it on GitHub; no compiling needed.",
+    "Alerts: Settings > Notifications can hide the text. For alerts while the app is closed, use 'Alerts when the app is closed' with the ntfy app.",
     "Chat: type and press Enter or the send button. The smiley opens stickers. Tap a message to react, reply, copy or delete your own. Double tap sends ❤️. 'Delete all chat' removes every message for both of you.",
   ].join("\n"),
   hello: "Hi {name}", todayQuests: "Today's quests", myCards: "Our cards", feed: "Activity",
@@ -185,6 +191,10 @@ const en: T = {
   nPrivNews: "{name} has an update", nPrivAsk: "{name} sent a request", nPrivAnswer: "{name} answered your request", nPrivQuest: "{name} sent a quest", nPrivUrgent: "🚨 {name} sent an urgent quest",
   nReact: "{name} reacted {e} to your message", nUrgent: "🚨 Urgent quest from {name}", notePreview: "Show text in notifications",
   notePreviewHint: "When off, it only says \"{name} sent you a message\", so people nearby can't read it. Set on each phone.",
+  ntfyTitle: "Alerts when the app is closed", ntfyHint: "A website can only alert you while it is open. For alerts when it's closed, use the free ntfy app on your own phone. It only says \"(name) sent you a message\": no chat text leaves your phones.",
+  ntfyOn: "Turn on closed-app alerts", ntfyOff: "Turn off closed-app alerts", ntfyStep1: "Install the ntfy app (Android / iPhone):", ntfyStep2: "In ntfy, tap + (Subscribe) and paste the topic below. Keep the server as ntfy.sh",
+  ntfyStep3: "Tap 'Send test'. If an alert shows up, you're done.", ntfyCopy: "Copy", ntfyCopied: "Topic copied", ntfyOpen: "Open this topic", ntfyTest: "Send test",
+  ntfySent: "Test sent. Check your phone.", ntfyFail: "Could not send. Check the internet and try again.", ntfyTheirsOn: "{name} has it on: what you do for {name} pops up on their phone at once.", ntfyTheirsOff: "{name} hasn't turned it on yet. They can do it in Settings on their phone.",
 };
 
 const zh: T = {
@@ -202,6 +212,7 @@ const zh: T = {
     "设置：语言、退出登录、账号、卡片、规则和备份。默认管理员是 admin / admin123，请修改。",
     "两台手机连接后才会同步:设置 > 连接两台手机,对方打开链接一次即可。通知也在设置里。登录只用于区分共用手机的人。",
     "默认值在 public/data/couple.json，可直接在 GitHub 上修改，无需编译。",
+    "提醒：在设置 > 通知中可隐藏内容。想在应用关闭时也收到提醒，请用“应用关闭时的提醒”和 ntfy 应用。",
     "聊天：输入后按 Enter 或发送按钮。笑脸按钮是贴纸。点一下消息可以回应表情、回复、复制或删除自己的消息，点两下发送 ❤️。“删除全部聊天”会删除两个人的所有消息。",
   ].join("\n"),
   hello: "你好 {name}", todayQuests: "今日任务", myCards: "我们的卡", feed: "动态",
@@ -276,6 +287,10 @@ const zh: T = {
   nPrivNews: "{name}有新动态", nPrivAsk: "{name}发来请求", nPrivAnswer: "{name}回复了你的请求", nPrivQuest: "{name}发来任务", nPrivUrgent: "🚨 {name}发来紧急任务",
   nReact: "{name}用 {e} 回应了你的消息", nUrgent: "🚨 {name}的紧急任务", notePreview: "在通知中显示内容",
   notePreviewHint: "关闭后只显示“{name}给你发了消息”，旁人看不到内容。每部手机分别设置。",
+  ntfyTitle: "应用关闭时的提醒", ntfyHint: "网页只有打开时才能提醒。想在关闭后也收到，请在自己手机上使用免费的 ntfy 应用。提醒只显示“(名字)给你发了消息”，聊天内容不会外传。",
+  ntfyOn: "开启关闭时提醒", ntfyOff: "关闭关闭时提醒", ntfyStep1: "安装 ntfy 应用 (Android / iPhone)：", ntfyStep2: "在 ntfy 中点 +（Subscribe），粘贴下面的主题名，服务器保持 ntfy.sh",
+  ntfyStep3: "点“发送测试”，收到提醒就完成了。", ntfyCopy: "复制", ntfyCopied: "已复制主题名", ntfyOpen: "打开这个主题", ntfyTest: "发送测试",
+  ntfySent: "已发送测试，请查看手机。", ntfyFail: "发送失败，请检查网络后重试。", ntfyTheirsOn: "{name}已开启：你为{name}做的事会立刻在对方手机上提醒。", ntfyTheirsOff: "{name}还没开启，请对方在自己手机的设置中开启。",
 };
 
 const ja: T = {
@@ -293,6 +308,7 @@ const ja: T = {
     "設定：言語、ログアウト、アカウント、カード、ルール、バックアップ。最初の管理者は admin / admin123 なので変えてください。",
     "2台は、設定 > 2台をつなぐ でリンクを送り、相手が一度開くと同期します。通知も設定にあります。ログインは同じ端末を使う人を分けるだけです。",
     "初期値は public/data/couple.json にあります。GitHub で直接編集でき、コンパイル不要です。",
+    "通知：設定 > 通知で内容を隠せます。閉じている時も通知するには「アプリを閉じている時の通知」と ntfy アプリを使います。",
     "チャット：入力して Enter か送信ボタン。笑顔ボタンはスタンプ。メッセージをタップでリアクション・返信・コピー・自分のメッセージの削除。ダブルタップで ❤️。「チャットを全部削除」は二人の全メッセージを消します。",
   ].join("\n"),
   hello: "こんにちは {name}", todayQuests: "今日のクエスト", myCards: "ふたりのカード", feed: "できごと",
@@ -367,6 +383,10 @@ const ja: T = {
   nPrivNews: "{name}から新しいお知らせ", nPrivAsk: "{name}からリクエスト", nPrivAnswer: "{name}がリクエストに返事", nPrivQuest: "{name}からクエスト", nPrivUrgent: "🚨 {name}から急ぎのクエスト",
   nReact: "{name}があなたのメッセージに {e}", nUrgent: "🚨 {name}から急ぎのクエスト", notePreview: "通知に内容を表示",
   notePreviewHint: "オフにすると「{name}からメッセージ」とだけ表示され、周りの人に内容が見えません。スマホごとに設定します。",
+  ntfyTitle: "アプリを閉じている時の通知", ntfyHint: "ウェブは開いている間しか通知できません。閉じている時も通知するには、自分のスマホで無料の ntfy アプリを使います。通知は「(名前)からメッセージ」だけで、チャットの内容は外に出ません。",
+  ntfyOn: "閉じている時の通知をオン", ntfyOff: "閉じている時の通知をオフ", ntfyStep1: "ntfy アプリを入れる (Android / iPhone)：", ntfyStep2: "ntfy で +（Subscribe）を押し、下のトピック名を貼り付け。サーバーは ntfy.sh のまま",
+  ntfyStep3: "「テスト送信」を押して通知が来れば完了です。", ntfyCopy: "コピー", ntfyCopied: "トピック名をコピーしました", ntfyOpen: "このトピックを開く", ntfyTest: "テスト送信",
+  ntfySent: "テストを送りました。スマホを確認してください。", ntfyFail: "送れませんでした。ネットを確認してもう一度。", ntfyTheirsOn: "{name}はオンです：{name}へのアクションはすぐ相手のスマホに通知されます。", ntfyTheirsOff: "{name}はまだオンにしていません。相手のスマホの設定でオンにできます。",
 };
 
 export type Text = T;

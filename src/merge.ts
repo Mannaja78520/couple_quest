@@ -25,6 +25,7 @@ function flatten(s: State): Records {
     for (const [who, e] of Object.entries(re ?? {})) m.set(`mre:${msg.id}:${who}`, e);
   }
   for (const [who, at] of Object.entries(s.chatSeen ?? {})) m.set(`cs:${who}`, at);
+  for (const [who, topic] of Object.entries(s.push ?? {})) m.set(`push:${who}`, topic);
   m.set("rules", s.rules);
   if (s.sheet) m.set("sheet", s.sheet);
   return m;
@@ -131,7 +132,7 @@ function rebuild(mine: State, m: Records): State {
     coupons: [...pick<Coupon>("cp:").values()].sort(newest),
     asks: [...pick<Ask>("ask:").values()].sort(newest),
     accounts: order<Account>(mine.accounts ?? [], pick<Account>("acc:")).map((x) => ({ ...x, email: email.get(x.id) })),
-    chat, chatSeen: Object.fromEntries(pick<number>("cs:")),
+    chat, chatSeen: Object.fromEntries(pick<number>("cs:")), push: Object.fromEntries(pick<string>("push:")),
   };
 }
 

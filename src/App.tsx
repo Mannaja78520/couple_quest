@@ -10,7 +10,7 @@ import { HeartsView } from "./Hearts";
 import { ChatView } from "./Chat";
 import { SettingsView } from "./Settings";
 import { AskSheet, GainSheet, PopView, SheetHost, SureSheet, type Pop, type Sure } from "./Sheets";
-import { useNotices, usePair, type Pair } from "./live";
+import { useNotices, usePair, usePushOut, type Pair } from "./live";
 import { stamp } from "./merge";
 import { pairKeyFrom } from "./sync";
 import { useSheet, type SheetStatus } from "./sheet";
@@ -110,6 +110,7 @@ export function App() {
   const gsheet = useSheet(s, setS, !!qa);
   const meId = session ? (session.admin ? s?.me ?? null : session.id) : null;
   useNotices(qa ? null : s, meId, t);
+  usePushOut(qa ? null : s, meId, t);
 
   const ask = useCallback((x: Sure) => setSure({ ...x, id: ++count.current }), []);
   const showPop = useCallback((x: Pop) => {
