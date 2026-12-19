@@ -2,13 +2,13 @@ import { useState } from "react";
 import type { Ctx } from "./App";
 import {
   addPlayer, clearSaved, deleteCard, emailOf, exportCode, fetchConfig, fromConfig, hasLogin, importCode, mergeConfig, player, removePlayer,
-  setEmail, setLogin, uid, upsertCard, userTaken, type CardType, type Reward,
+  setEmail, setLogin, setPush, uid, upsertCard, userTaken, type CardType, type Reward,
 } from "./store";
 import { Ava, Icon, inkOf, timeAgo } from "./ui";
 import { fmt, LANGS, type Lang } from "./text";
 import { newSheetLink, SCRIPT_URL } from "./sheet";
 import { PairPanel } from "./Share";
-import { canNotify, notifyBlocked, notifyOn, setNotify } from "./notify";
+import { canNotify, newTopic, notifyBlocked, notifyOn, ntfy, previewOn, setNotify, setPreview, topicLink } from "./notify";
 
 export function SettingsView({ ctx }: { ctx: Ctx }) {
   const { s, t, session, lang } = ctx;
@@ -33,6 +33,7 @@ export function SettingsView({ ctx }: { ctx: Ctx }) {
         <PairPanel ctx={ctx} />
       </section>
       <NotePanel ctx={ctx} />
+      <PushPanel ctx={ctx} />
       <SheetPanel ctx={ctx} />
 
       <section className="panel form">
@@ -83,8 +84,10 @@ export function SettingsView({ ctx }: { ctx: Ctx }) {
 }
 
 /** Turn this device's own notifications on or off. The browser asks for permission, so it must start from a tap. */
-function NotePanel({ ctx: { t } }: { ctx: Ctx }) {
+function NotePanel({ ctx: { s, t } }: { ctx: Ctx }) {
   const [on, setOn] = useState(notifyOn);
+  const [text, setText] = useState(previewOn);
+  const other = s.players.find((p) => p.id !== s.me) ?? s.players[0];
   const hint = !canNotify() ? t.noteNone : notifyBlocked() ? t.noteBlocked : t.noteHint;
   return (
     <section className="panel form">
@@ -93,6 +96,46 @@ function NotePanel({ ctx: { t } }: { ctx: Ctx }) {
       {canNotify() && !notifyBlocked() && (
         <button className={on ? "" : "primary"} onClick={() => setNotify(!on).then(setOn, () => setOn(false))}>{on ? t.noteOff : t.noteOn}</button>
       )}
+      {on && (
+        <label className="check">
+          <input type="checkbox" checked={text} onChange={(e) => { setPreview(e.target.checked); setText(e.target.checked); }} />
+          <span>{t.notePreview}<br /><span className="muted small">{fmt(t.notePreviewHint, { name: other?.name ?? "" })}</span></span>
+        </label>
+      )}
+    </section>
+  );
+}
+
+/** Alerts while the app is closed, through the free ntfy app. Each person turns it on for their own phone. */
+function PushPanel({ ctx }: { ctx: Ctx }) {
+  const { s, t } = ctx;
+  const topic = s.push?.[s.me];
+  const other = s.players.find((p) => p.id !== s.me);
+  const theirs = other ? s.push?.[other.id] : undefined;
+  const copy = (x: string) => navigator.clipboard?.writeText(x).then(() => ctx.toast(t.ntfyCopied), () => ctx.toast(t.chatCopyBad));
+  return (
+    <section className="panel form">
+      <h2>📲 {t.ntfyTitle}</h2>
+      <p className="muted small">{t.ntfyHint}</p>
+      {topic ? (
+        <>
+          <ol className="steps small">
+            <li>{t.ntfyStep1} <a href="https://ntfy.sh/app" target="_blank" rel="noreferrer">ntfy.sh/app</a></li>
+            <li>{t.ntfyStep2}</li>
+            <li>{t.ntfyStep3}</li>
+          </ol>
+          <div className="row2">
+            <code className="topic grow">{topic}</code>
+            <button className="small" onClick={() => copy(topic)}>{t.ntfyCopy}</button>
+          </div>
+          <a className="btn" href={topicLink(topic)} target="_blank" rel="noreferrer">{t.ntfyOpen}</a>
+          <button onClick={() => ntfy(topic, fmt(t.nPrivMsg, { name: player(s, s.me).name })).then((ok) => ctx.toast(ok ? t.ntfySent : t.ntfyFail))}>{t.ntfyTest}</button>
+          <button className="ghost danger-text" onClick={() => ctx.update((x) => setPush(x, x.me, null))}>{t.ntfyOff}</button>
+        </>
+      ) : (
+        <button className="primary" onClick={() => ctx.update((x) => setPush(x, x.me, newTopic()))}>{t.ntfyOn}</button>
+      )}
+      {other && <p className="muted small">{fmt(theirs ? t.ntfyTheirsOn : t.ntfyTheirsOff, { name: other.name })}</p>}
     </section>
   );
 }

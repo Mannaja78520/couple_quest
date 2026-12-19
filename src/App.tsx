@@ -1,23 +1,25 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { LANGS, TEXT, fmt, type Lang, type Text } from "./text";
 import {
-  ackNews, asksFor, fetchConfig, fromConfig, hasLogin, load, logIn, news, player, questFromLink, receiveQuest, save, unseenQuests,
-  type FeedItem, type Session, type State,
+  ackNews, asksFor, fetchConfig, unreadChat, fromConfig, hasLogin, load, logIn, news, player, questFromLink, receiveQuest, save, unseenQuests,
+  type Session, type State,
 } from "./store";
 import { CardsView } from "./Cards";
 import { QuestsView } from "./Quests";
 import { HeartsView } from "./Hearts";
+import { ChatView } from "./Chat";
 import { SettingsView } from "./Settings";
 import { AskSheet, GainSheet, PopView, SheetHost, SureSheet, type Pop, type Sure } from "./Sheets";
-import { useNotices, usePair, type Pair } from "./live";
+import { useNotices, usePair, usePushOut, type Pair } from "./live";
 import { stamp } from "./merge";
 import { pairKeyFrom } from "./sync";
 import { useSheet, type SheetStatus } from "./sheet";
 import { confetti } from "./fx";
 import { Ava, Icon, inkOf, timeAgo, type IconName } from "./ui";
 import { qaState, QA_MODES, type QaMode } from "./qa/worst";
+import { feedText } from "./feed";
 
-export type Tab = "quests" | "cards" | "hearts" | "settings";
+export type Tab = "quests" | "cards" | "hearts" | "chat" | "settings";
 export type Ctx = {
   s: State; t: Text; lang: Lang; session: Session;
   update: (f: (s: State) => State) => void;
@@ -40,6 +42,7 @@ const TABS: { id: Tab; icon: IconName; key: keyof Text }[] = [
   { id: "quests", icon: "parcel", key: "tabQuests" },
   { id: "cards", icon: "cards", key: "tabCards" },
   { id: "hearts", icon: "heart", key: "tabHearts" },
+  { id: "chat", icon: "chat", key: "tabChat" },
   { id: "settings", icon: "settings", key: "tabSettings" },
 ];
 
@@ -107,6 +110,7 @@ export function App() {
   const gsheet = useSheet(s, setS, !!qa);
   const meId = session ? (session.admin ? s?.me ?? null : session.id) : null;
   useNotices(qa ? null : s, meId, t);
+  usePushOut(qa ? null : s, meId, t);
 
   const ask = useCallback((x: Sure) => setSure({ ...x, id: ++count.current }), []);
   const showPop = useCallback((x: Pop) => {
@@ -221,6 +225,7 @@ export function App() {
   const me = player(view, view.me);
   const unseen = unseenQuests(view, view.me).length;
   const asks = asksFor(view, view.me), todo = unseen + asks.length;
+  const unreadMsgs = tab === "chat" ? 0 : unreadChat(view, view.me).length;
 
   // One pop-up at a time: "are you sure?", then what they opened, then news, then requests that wait for an answer.
   const opened = asks.find((a) => a.id === asking);
@@ -258,13 +263,14 @@ export function App() {
         <div className="airmail" aria-hidden="true" />
       </header>
 
-      <main>
+      <main className={tab === "chat" ? "chat-on" : undefined}>
         {help && <div className="panel help pop">{t.helpBody.split("\n").map((l) => <p key={l}>{l}</p>)}</div>}
         {!saveOk && <p className="panel warn" role="alert">{t.saveError}</p>}
         <div key={tab} className="view">
           {tab === "quests" && <QuestsView ctx={ctx} />}
           {tab === "cards" && <CardsView ctx={ctx} />}
           {tab === "hearts" && <HeartsView ctx={ctx} />}
+          {tab === "chat" && <ChatView ctx={ctx} />}
           {tab === "settings" && <SettingsView ctx={ctx} />}
         </div>
       </main>
@@ -276,6 +282,7 @@ export function App() {
             <Icon name={x.icon} size={22} />
             <span>{t[x.key] as string}</span>
             {x.id === "quests" && todo > 0 && <span className="badge" aria-label={fmt(t.todoCount, { n: todo })}>{todo}</span>}
+            {x.id === "chat" && unreadMsgs > 0 && <span className="badge" aria-label={fmt(t.chatUnread, { n: unreadMsgs })}>{unreadMsgs > 99 ? "99+" : unreadMsgs}</span>}
             {x.id === "settings" && weakAdmin && <span className="badge dot" role="img" aria-label={t.adminWarn} />}
           </button>
         ))}
@@ -351,28 +358,6 @@ function QaBar({ mode }: { mode: QaMode }) {
   );
 }
 
-export function feedText(t: Text, s: State, f: FeedItem) {
-  const by = f.by ? player(s, f.by).name : "";
-  const [kind, a = "", b = "", c = ""] = f.text.split("|");
-  switch (kind) {
-    case "start": return t.fStart;
-    case "stamp": return fmt(t.fStamp, { by, card: a, n: b, reason: c });
-    case "redeem": return fmt(t.fRedeem, { by, card: a, reward: b });
-    case "quest-new": return fmt(t.fQuestNew, { by, title: a });
-    case "quest-sent": return fmt(t.fQuestSent, { by, title: a });
-    case "quest-done": return fmt(t.fQuestDone, { title: a });
-    case "heart": return fmt(t.fHeart, { by, text: a });
-    case "ask-give": return fmt(t.fAskGive, { by, card: a, n: b });
-    case "ask-stamps": return fmt(t.fAskStamps, { by, card: a, n: b });
-    case "ask-redeem": return fmt(t.fAskRedeem, { by, reward: b });
-    case "ask-coupon": return fmt(t.fAskCoupon, { by, text: a });
-    case "ask-no": return fmt(t.fAskNo, { by, text: a });
-    case "coupon": return fmt(t.fCoupon, { by, text: a });
-    case "unstamp": return fmt(t.fUnstamp, { by, card: a, n: b });
-    case "unheart": return fmt(t.fUnheart, { by, n: a });
-    default: return f.text;
-  }
-}
 
 export function Feed({ ctx }: { ctx: Ctx }) {
   const { s, t, lang } = ctx;
