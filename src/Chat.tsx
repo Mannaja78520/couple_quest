@@ -14,6 +14,17 @@ const bigEmoji = (t: string) => {
   return n >= 1 && n <= 3 && /^(\p{Extended_Pictographic}|\p{Emoji_Component}|\u200d|\ufe0f)+$/u.test(x);
 };
 
+/** More emoji for the "+" list. Any other emoji can be typed from the phone's own emoji keyboard. */
+const MORE = [
+  "🥰", "😍", "😘", "🥺", "🤣", "😭", "😆", "😅", "😳", "🤔", "🙄", "😴", "🤗", "😎", "🤤", "🥹",
+  "🔥", "✨", "💯", "🎉", "👏", "🙏", "👌", "💪", "💕", "💖", "💔", "🫶", "🌹", "🍰", "🍜", "☕",
+];
+/** The first emoji in what was typed (a whole one, with skin tone or joined parts), or "". */
+function firstEmoji(text: string): string {
+  const one = /\p{Regional_Indicator}{2}|\p{Extended_Pictographic}[\uFE0F\p{Emoji_Modifier}]*(?:\u200D\p{Extended_Pictographic}[\uFE0F\p{Emoji_Modifier}]*)*/u;
+  return text.match(one)?.[0] ?? "";
+}
+
 export function ChatView({ ctx }: { ctx: Ctx }) {
   const { s, t, lang } = ctx;
   const chat = chatOf(s);
@@ -21,6 +32,7 @@ export function ChatView({ ctx }: { ctx: Ctx }) {
   const [open, setOpen] = useState<string | null>(null);   // message whose actions are shown
   const [replyTo, setReplyTo] = useState<Msg | null>(null);
   const [stickers, setStickers] = useState(false);
+  const [more, setMore] = useState(false); // the "+" emoji list under the open message
   const box = useRef<HTMLTextAreaElement>(null);
   const lastTap = useRef({ id: "", at: 0 });
   const stick = useRef(true); // keep the newest message in view while it is in view
@@ -72,8 +84,9 @@ export function ChatView({ ctx }: { ctx: Ctx }) {
     if (twice) { // double tap = ❤️, like Instagram
       if (m.re?.[s.me] !== "❤️") ctx.update((x) => reactMsg(x, m.id, "❤️"));
       setOpen(null);
-    } else setOpen(open === m.id ? null : m.id);
+    } else { setOpen(open === m.id ? null : m.id); setMore(false); }
   };
+  const react = (m: Msg, e: string) => { ctx.update((x) => reactMsg(x, m.id, e)); setOpen(null); setMore(false); };
   const copy = (m: Msg) => {
     navigator.clipboard?.writeText(msgText(m)).then(() => ctx.toast(t.chatCopied), () => ctx.toast(t.chatCopyBad));
     setOpen(null);
@@ -136,12 +149,28 @@ export function ChatView({ ctx }: { ctx: Ctx }) {
                 {open === m.id && (
                   <div className="msg-menu pop" role="group" aria-label={t.chatActions}>
                     <div className="re-row">
-                      {REACTIONS.map((e) => (
+                      {[...REACTIONS, ...(m.re?.[s.me] && !REACTIONS.includes(m.re[s.me]) ? [m.re[s.me]] : [])].map((e) => (
                         <button key={e} className={m.re?.[s.me] === e ? "on" : ""} aria-pressed={m.re?.[s.me] === e}
-                          aria-label={fmt(t.chatReactWith, { e })}
-                          onClick={() => { ctx.update((x) => reactMsg(x, m.id, e)); setOpen(null); }}>{e}</button>
+                          aria-label={fmt(t.chatReactWith, { e })} onClick={() => react(m, e)}>{e}</button>
                       ))}
+                      <button className={`re-plus ${more ? "on" : ""}`} aria-expanded={more} aria-label={t.chatMoreEmoji}
+                        onClick={() => setMore(!more)}><Icon name="plus" size={20} /></button>
                     </div>
+                    {more && (
+                      <div className="re-more pop">
+                        <label className="field">
+                          <span className="small">{t.chatEmojiKb}</span>
+                          <input autoFocus placeholder="😀" enterKeyHint="done" autoComplete="off"
+                            onChange={(e) => { const x = firstEmoji(e.target.value); if (x) react(m, x); else e.target.value = ""; }} />
+                        </label>
+                        <div className="re-grid">
+                          {MORE.map((e) => (
+                            <button key={e} className={m.re?.[s.me] === e ? "on" : ""} aria-label={fmt(t.chatReactWith, { e })}
+                              onClick={() => react(m, e)}>{e}</button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
                     <div className="msg-acts">
                       <button className="small" onClick={() => { setReplyTo(m); setOpen(null); box.current?.focus(); }}>
                         <Icon name="reply" size={16} /> {t.chatReply}
