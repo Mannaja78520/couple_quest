@@ -79,7 +79,7 @@ const th = {
   pairOff: "กำลังต่อ หรือไม่มีเน็ต", pairSeen: "ได้ข้อมูลจากอีกเครื่องล่าสุด {time}", pairNone: "ยังไม่เห็นอีกเครื่อง", pairAgain: "ดูลิงก์อีกครั้ง",
   pairStop: "เลิกเชื่อม", pairStopSure: "เลิกเชื่อมสองเครื่องไหม?", pairStopBody: "ข้อมูลในเครื่องนี้ยังอยู่ แต่จะไม่เห็นสิ่งที่อีกฝั่งกด", pairSame: "เครื่องนี้เชื่อมอยู่แล้ว",
   pairJoin: "เชื่อมเครื่องนี้กับแฟนไหม?", pairJoinBody: "ข้อมูลของสองเครื่องจะรวมกัน ถ้าเรื่องเดียวกันไม่ตรงกัน จะใช้ของคนที่ส่งลิงก์ เปิดเฉพาะลิงก์จากแฟนเท่านั้น", pairYes: "เชื่อมเลย", pairJoined: "เชื่อมแล้ว!",
-  pairBanner: "ยังไม่ได้เชื่อมสองเครื่อง อีกฝั่งกดอะไรจะยังไม่ขึ้นที่นี่", pairGo: "เชื่อมเลย", noteTitle: "การแจ้งเตือน", noteHint: "เตือนเมื่ออีกฝั่งขอ ยืนยัน ให้รางวัล หรือสร้างเควส ใช้ได้ตอนแอปเปิดค้างไว้หรืออยู่เบื้องหลัง ถ้าปิดแอปไปเลยจะเห็นตอนเปิดครั้งหน้า",
+  pairBanner: "ยังไม่ได้เชื่อมสองเครื่อง อีกฝั่งกดอะไรจะยังไม่ขึ้นที่นี่", pairGo: "เชื่อมเลย", noteTitle: "การแจ้งเตือน", noteHint: "เตือนทุกครั้งที่อีกฝั่งส่งข้อความ กดอีโมจิ ส่งหัวใจ ให้หรือลบแต้ม ขอ ยืนยัน หรือส่งเควส ใช้ได้ตอนแอปเปิดค้างไว้หรืออยู่เบื้องหลัง ถ้าปิดแอปไปเลยจะเห็นตอนเปิดครั้งหน้า",
   noteOn: "เปิดแจ้งเตือน", noteOff: "ปิดแจ้งเตือน", noteIsOn: "เปิดอยู่", noteBlocked: "เบราว์เซอร์บล็อกอยู่ เปิดได้ที่รูปแม่กุญแจข้างที่อยู่เว็บ",
   noteNone: "เบราว์เซอร์นี้ไม่รองรับ ถ้าเป็น iPhone ให้เพิ่มเว็บไปหน้าจอโฮมก่อน", fAskGive: "{by} ให้แสตมป์{card} +{n} รอรับ", fAskStamps: "{by} ขอแสตมป์{card} +{n}", fAskRedeem: "{by} ขอแลก {reward}",
   fAskCoupon: "{by} ขอใช้คูปอง {text}", fAskNo: "{by} ยังไม่ยืนยัน: {text}",
@@ -88,6 +88,10 @@ const th = {
   chatCopied: "คัดลอกข้อความแล้ว", chatCopyBad: "คัดลอกไม่ได้", chatUnsend: "ลบข้อความ", chatClear: "ลบแชททั้งหมด", chatClearSure: "ลบแชททั้งหมดไหม?",
   chatClearBody: "ข้อความทุกอันจะหายจากทั้งสองเครื่อง ย้อนกลับไม่ได้", chatCleared: "ลบแชทแล้ว", chatSeen: "เห็นแล้ว", chatGone: "ข้อความถูกลบแล้ว",
   chatActions: "ตัวเลือกข้อความ", chatReactWith: "ส่ง {e}", chatUnread: "{n} ข้อความใหม่",
+  nPrivMsg: "{name} ส่งข้อความมา", nPrivReact: "{name} กดอีโมจิให้ข้อความของคุณ", nPrivHeart: "{name} ส่งหัวใจให้", nPrivPoints: "{name} อัปเดตแต้มของคุณ",
+  nPrivNews: "{name} มีอัปเดตใหม่", nPrivAsk: "{name} ส่งคำขอมา", nPrivAnswer: "{name} ตอบคำขอแล้ว", nPrivQuest: "{name} ส่งเควสมา", nPrivUrgent: "🚨 {name} ส่งเควสด่วนมา",
+  nReact: "{name} กด {e} ให้ข้อความของคุณ", nUrgent: "🚨 เควสด่วนจาก {name}", notePreview: "แสดงข้อความในแจ้งเตือน",
+  notePreviewHint: "ปิดไว้ จะขึ้นแค่ว่า \"{name} ส่งข้อความมา\" คนข้างๆ จะไม่เห็นว่าคุยอะไรกัน ตั้งแยกแต่ละเครื่อง",
 };
 
 type T = typeof th;
@@ -168,7 +172,7 @@ const en: T = {
   pairOff: "Connecting, or no internet", pairSeen: "Last heard from the other phone: {time}", pairNone: "The other phone has not joined yet", pairAgain: "Show the link again",
   pairStop: "Disconnect", pairStopSure: "Disconnect the phones?", pairStopBody: "Data stays on this phone, but you will no longer see what the other one taps.", pairSame: "Already connected",
   pairJoin: "Connect this phone with your partner?", pairJoinBody: "The data of both phones is put together. Where they differ, the sender's is used. Only accept a link from your partner.", pairYes: "Connect", pairJoined: "Connected!",
-  pairBanner: "The two phones are not connected, so you can't see what the other one taps.", pairGo: "Connect", noteTitle: "Notifications", noteHint: "Tells you when the other one asks, confirms, gives or makes a quest. Works while the app is open or in the background. If it is fully closed, you see the news next time.",
+  pairBanner: "The two phones are not connected, so you can't see what the other one taps.", pairGo: "Connect", noteTitle: "Notifications", noteHint: "Tells you each time the other one sends a message, reacts, sends hearts, gives or removes points, asks, confirms or sends a quest. Works while the app is open or in the background. If it is fully closed, you see the news next time.",
   noteOn: "Turn on notifications", noteOff: "Turn off notifications", noteIsOn: "On", noteBlocked: "Blocked by the browser. Allow it from the lock icon next to the address.",
   noteNone: "Not supported here. On iPhone, add the site to the home screen first.", fAskGive: "{by} offered +{n} on {card}", fAskStamps: "{by} asked for +{n} on {card}", fAskRedeem: "{by} asked for {reward}",
   fAskCoupon: "{by} asked to use {text}", fAskNo: "{by} said not yet: {text}",
@@ -177,6 +181,10 @@ const en: T = {
   chatCopied: "Message copied", chatCopyBad: "Could not copy", chatUnsend: "Delete", chatClear: "Delete all chat", chatClearSure: "Delete the whole chat?",
   chatClearBody: "Every message goes away on both phones. This can't be undone.", chatCleared: "Chat deleted", chatSeen: "Seen", chatGone: "Message deleted",
   chatActions: "Message options", chatReactWith: "React {e}", chatUnread: "{n} new messages",
+  nPrivMsg: "{name} sent you a message", nPrivReact: "{name} reacted to your message", nPrivHeart: "{name} sent you hearts", nPrivPoints: "{name} updated your points",
+  nPrivNews: "{name} has an update", nPrivAsk: "{name} sent a request", nPrivAnswer: "{name} answered your request", nPrivQuest: "{name} sent a quest", nPrivUrgent: "🚨 {name} sent an urgent quest",
+  nReact: "{name} reacted {e} to your message", nUrgent: "🚨 Urgent quest from {name}", notePreview: "Show text in notifications",
+  notePreviewHint: "When off, it only says \"{name} sent you a message\", so people nearby can't read it. Set on each phone.",
 };
 
 const zh: T = {
@@ -255,7 +263,7 @@ const zh: T = {
   pairOff: "正在连接,或没有网络", pairSeen: "上次收到对方数据:{time}", pairNone: "另一台手机还没加入", pairAgain: "再次显示链接",
   pairStop: "断开连接", pairStopSure: "断开两台手机吗?", pairStopBody: "本机数据保留,但不再看到对方的操作。", pairSame: "已经连接",
   pairJoin: "要和对方连接吗?", pairJoinBody: "两台手机的数据会合并,不一致时以发送者为准。只接受来自对方的链接。", pairYes: "连接", pairJoined: "已连接!",
-  pairBanner: "两台手机未连接,看不到对方的操作。", pairGo: "去连接", noteTitle: "通知", noteHint: "对方请求、确认、送出或创建任务时提醒你。应用打开或在后台时有效;完全关闭时,下次打开会看到。",
+  pairBanner: "两台手机未连接,看不到对方的操作。", pairGo: "去连接", noteTitle: "通知", noteHint: "对方每次发消息、回应表情、送爱心、加减积分、请求、确认或发任务时都会提醒你。应用打开或在后台时有效;完全关闭时,下次打开会看到。",
   noteOn: "开启通知", noteOff: "关闭通知", noteIsOn: "已开启", noteBlocked: "被浏览器阻止。请点地址栏旁的锁图标允许。",
   noteNone: "此浏览器不支持。iPhone 请先添加到主屏幕。", fAskGive: "{by} 想给{card} +{n}", fAskStamps: "{by} 请求{card} +{n}", fAskRedeem: "{by} 想兑换 {reward}",
   fAskCoupon: "{by} 想用 {text}", fAskNo: "{by} 说还不行:{text}",
@@ -264,6 +272,10 @@ const zh: T = {
   chatCopied: "已复制消息", chatCopyBad: "无法复制", chatUnsend: "删除", chatClear: "删除全部聊天", chatClearSure: "删除全部聊天吗？",
   chatClearBody: "所有消息会从两部手机上消失，无法恢复。", chatCleared: "聊天已删除", chatSeen: "已读", chatGone: "消息已删除",
   chatActions: "消息选项", chatReactWith: "回应 {e}", chatUnread: "{n} 条新消息",
+  nPrivMsg: "{name}给你发了消息", nPrivReact: "{name}回应了你的消息", nPrivHeart: "{name}给你送了爱心", nPrivPoints: "{name}更新了你的积分",
+  nPrivNews: "{name}有新动态", nPrivAsk: "{name}发来请求", nPrivAnswer: "{name}回复了你的请求", nPrivQuest: "{name}发来任务", nPrivUrgent: "🚨 {name}发来紧急任务",
+  nReact: "{name}用 {e} 回应了你的消息", nUrgent: "🚨 {name}的紧急任务", notePreview: "在通知中显示内容",
+  notePreviewHint: "关闭后只显示“{name}给你发了消息”，旁人看不到内容。每部手机分别设置。",
 };
 
 const ja: T = {
@@ -342,7 +354,7 @@ const ja: T = {
   pairOff: "接続中、またはネットなし", pairSeen: "相手からの最終受信: {time}", pairNone: "もう1台はまだ参加していません", pairAgain: "リンクをもう一度見る",
   pairStop: "接続をやめる", pairStopSure: "接続をやめますか?", pairStopBody: "この端末のデータは残りますが、相手の操作は届かなくなります。", pairSame: "すでにつながっています",
   pairJoin: "相手とつなぎますか?", pairJoinBody: "2台のデータをまとめます。違いがあれば送った人の方を使います。相手からのリンクだけ受けてください。", pairYes: "つなぐ", pairJoined: "つながりました!",
-  pairBanner: "2台がつながっていないので、相手の操作は届きません。", pairGo: "つなぐ", noteTitle: "通知", noteHint: "相手のお願い、確認、ごほうび、新クエストを知らせます。アプリが開いているか裏にある間だけ届きます。閉じている時は次に開いた時に表示します。",
+  pairBanner: "2台がつながっていないので、相手の操作は届きません。", pairGo: "つなぐ", noteTitle: "通知", noteHint: "相手がメッセージ、リアクション、ハート、ポイントの追加や削除、お願い、確認、クエストを送るたびに知らせます。アプリが開いているか裏にある間だけ届きます。閉じている時は次に開いた時に表示します。",
   noteOn: "通知をオン", noteOff: "通知をオフ", noteIsOn: "オン", noteBlocked: "ブラウザでブロック中です。アドレス横の鍵アイコンから許可してください。",
   noteNone: "このブラウザは非対応です。iPhone は先にホーム画面に追加してください。", fAskGive: "{by} が{card}に +{n} を贈りました(確認待ち)", fAskStamps: "{by} が{card} +{n} をお願いしました", fAskRedeem: "{by} が {reward} をお願いしました",
   fAskCoupon: "{by} が {text} を使いたいそうです", fAskNo: "{by} は「まだ」: {text}",
@@ -351,6 +363,10 @@ const ja: T = {
   chatCopied: "コピーしました", chatCopyBad: "コピーできません", chatUnsend: "削除", chatClear: "チャットを全部削除", chatClearSure: "チャットを全部削除しますか？",
   chatClearBody: "すべてのメッセージが両方のスマホから消えます。元に戻せません。", chatCleared: "チャットを削除しました", chatSeen: "既読", chatGone: "削除されたメッセージ",
   chatActions: "メッセージのメニュー", chatReactWith: "{e} でリアクション", chatUnread: "新着メッセージ {n} 件",
+  nPrivMsg: "{name}からメッセージ", nPrivReact: "{name}があなたのメッセージにリアクション", nPrivHeart: "{name}からハート", nPrivPoints: "{name}があなたのポイントを更新",
+  nPrivNews: "{name}から新しいお知らせ", nPrivAsk: "{name}からリクエスト", nPrivAnswer: "{name}がリクエストに返事", nPrivQuest: "{name}からクエスト", nPrivUrgent: "🚨 {name}から急ぎのクエスト",
+  nReact: "{name}があなたのメッセージに {e}", nUrgent: "🚨 {name}から急ぎのクエスト", notePreview: "通知に内容を表示",
+  notePreviewHint: "オフにすると「{name}からメッセージ」とだけ表示され、周りの人に内容が見えません。スマホごとに設定します。",
 };
 
 export type Text = T;

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
 import { LANGS, TEXT, fmt, type Lang, type Text } from "./text";
 import {
   ackNews, asksFor, fetchConfig, unreadChat, fromConfig, hasLogin, load, logIn, news, player, questFromLink, receiveQuest, save, unseenQuests,
-  type FeedItem, type Session, type State,
+  type Session, type State,
 } from "./store";
 import { CardsView } from "./Cards";
 import { QuestsView } from "./Quests";
@@ -17,6 +17,7 @@ import { useSheet, type SheetStatus } from "./sheet";
 import { confetti } from "./fx";
 import { Ava, Icon, inkOf, timeAgo, type IconName } from "./ui";
 import { qaState, QA_MODES, type QaMode } from "./qa/worst";
+import { feedText } from "./feed";
 
 export type Tab = "quests" | "cards" | "hearts" | "chat" | "settings";
 export type Ctx = {
@@ -356,28 +357,6 @@ function QaBar({ mode }: { mode: QaMode }) {
   );
 }
 
-export function feedText(t: Text, s: State, f: FeedItem) {
-  const by = f.by ? player(s, f.by).name : "";
-  const [kind, a = "", b = "", c = ""] = f.text.split("|");
-  switch (kind) {
-    case "start": return t.fStart;
-    case "stamp": return fmt(t.fStamp, { by, card: a, n: b, reason: c });
-    case "redeem": return fmt(t.fRedeem, { by, card: a, reward: b });
-    case "quest-new": return fmt(t.fQuestNew, { by, title: a });
-    case "quest-sent": return fmt(t.fQuestSent, { by, title: a });
-    case "quest-done": return fmt(t.fQuestDone, { title: a });
-    case "heart": return fmt(t.fHeart, { by, text: a });
-    case "ask-give": return fmt(t.fAskGive, { by, card: a, n: b });
-    case "ask-stamps": return fmt(t.fAskStamps, { by, card: a, n: b });
-    case "ask-redeem": return fmt(t.fAskRedeem, { by, reward: b });
-    case "ask-coupon": return fmt(t.fAskCoupon, { by, text: a });
-    case "ask-no": return fmt(t.fAskNo, { by, text: a });
-    case "coupon": return fmt(t.fCoupon, { by, text: a });
-    case "unstamp": return fmt(t.fUnstamp, { by, card: a, n: b });
-    case "unheart": return fmt(t.fUnheart, { by, n: a });
-    default: return f.text;
-  }
-}
 
 export function Feed({ ctx }: { ctx: Ctx }) {
   const { s, t, lang } = ctx;

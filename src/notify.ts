@@ -1,5 +1,6 @@
 // Notifications on the device (the ones outside the page).
 // They work while the app is open or in the background. A closed app needs a push server, which this app does not have.
+// The small status-bar icon (badge) must be white on clear, or Android shows a plain white square.
 
 export const canNotify = () => "serviceWorker" in navigator && "Notification" in window;
 export const notifyOn = () => canNotify() && Notification.permission === "granted" && wanted();
@@ -11,6 +12,11 @@ function wanted() { try { return localStorage.getItem(KEY) !== "off"; } catch { 
 export function startWorker() {
   if ("serviceWorker" in navigator && import.meta.env.PROD) void navigator.serviceWorker.register("./sw.js").catch(() => {});
 }
+
+const PREVIEW = "cq-notify-text";
+/** Show what was sent (on) or only "{name} sent you a message" (off). Kept on this phone only. */
+export function previewOn() { try { return localStorage.getItem(PREVIEW) !== "off"; } catch { return true; } }
+export function setPreview(on: boolean) { try { localStorage.setItem(PREVIEW, on ? "on" : "off"); } catch { /* optional */ } }
 
 /** Call from a tap: browsers only ask for permission then. */
 export async function setNotify(on: boolean): Promise<boolean> {
@@ -26,6 +32,6 @@ export async function notify(title: string, body: string, tag: string) {
   try {
     // Chrome on Android only allows notifications made by a service worker.
     const reg = await navigator.serviceWorker.ready;
-    await reg.showNotification(title, { body, tag, icon: "./icon-192.png", badge: "./icon-192.png", data: { url } });
+    await reg.showNotification(title, { body, tag, icon: "./icon-192.png", badge: "./badge-96.png", data: { url } });
   } catch { /* the pop-up in the app still tells them */ }
 }

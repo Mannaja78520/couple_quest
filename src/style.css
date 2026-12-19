@@ -531,8 +531,8 @@ main.chat-on { padding-bottom: calc(150px + env(safe-area-inset-bottom, 0px)); }
 .reply-bar { display: flex; align-items: center; gap: 8px; padding: 0 0 6px 8px; color: var(--muted); }
 .reply-bar .grow { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .reply-bar strong { color: var(--ink); font-weight: 600; }
-.sticker-tray { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 4px; padding-bottom: 8px; max-height: 40vh; overflow-y: auto; }
-.sticker-tray button { min-height: 60px; padding: 4px; font-size: 26px; white-space: nowrap; letter-spacing: -2px; border-color: transparent; background: transparent; }
+.sticker-tray { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 4px; padding-bottom: 8px; max-height: 40vh; overflow-y: auto; }
+.sticker-tray button { min-height: 60px; padding: 2px; font-size: 24px; white-space: nowrap; letter-spacing: -2px; overflow: hidden; border-color: transparent; background: transparent; }
 @media (hover: hover) and (pointer: fine) { .sticker-tray button:hover:not(:disabled) { background: var(--soft); border-color: transparent; } }
 
 @media (prefers-reduced-motion: reduce) {

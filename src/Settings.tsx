@@ -8,7 +8,7 @@ import { Ava, Icon, inkOf, timeAgo } from "./ui";
 import { fmt, LANGS, type Lang } from "./text";
 import { newSheetLink, SCRIPT_URL } from "./sheet";
 import { PairPanel } from "./Share";
-import { canNotify, notifyBlocked, notifyOn, setNotify } from "./notify";
+import { canNotify, notifyBlocked, notifyOn, previewOn, setNotify, setPreview } from "./notify";
 
 export function SettingsView({ ctx }: { ctx: Ctx }) {
   const { s, t, session, lang } = ctx;
@@ -83,8 +83,10 @@ export function SettingsView({ ctx }: { ctx: Ctx }) {
 }
 
 /** Turn this device's own notifications on or off. The browser asks for permission, so it must start from a tap. */
-function NotePanel({ ctx: { t } }: { ctx: Ctx }) {
+function NotePanel({ ctx: { s, t } }: { ctx: Ctx }) {
   const [on, setOn] = useState(notifyOn);
+  const [text, setText] = useState(previewOn);
+  const other = s.players.find((p) => p.id !== s.me) ?? s.players[0];
   const hint = !canNotify() ? t.noteNone : notifyBlocked() ? t.noteBlocked : t.noteHint;
   return (
     <section className="panel form">
@@ -92,6 +94,12 @@ function NotePanel({ ctx: { t } }: { ctx: Ctx }) {
       <p className="muted small" role="status">{on ? `✓ ${t.noteIsOn}. ` : ""}{hint}</p>
       {canNotify() && !notifyBlocked() && (
         <button className={on ? "" : "primary"} onClick={() => setNotify(!on).then(setOn, () => setOn(false))}>{on ? t.noteOff : t.noteOn}</button>
+      )}
+      {on && (
+        <label className="check">
+          <input type="checkbox" checked={text} onChange={(e) => { setPreview(e.target.checked); setText(e.target.checked); }} />
+          <span>{t.notePreview}<br /><span className="muted small">{fmt(t.notePreviewHint, { name: other?.name ?? "" })}</span></span>
+        </label>
       )}
     </section>
   );
