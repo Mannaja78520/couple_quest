@@ -277,7 +277,9 @@ details.history summary, details.rules summary { cursor: pointer; font-weight: 6
 .stamp-btn { min-width: 112px; }
 .stepper { display: flex; align-items: center; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); }
 .stepper button { border: 0; min-width: 44px; background: transparent; font-size: 18px; }
-.stepper output { min-width: 24px; text-align: center; font-variant-numeric: tabular-nums; }
+.stepper input { width: 3.5ch; min-width: 32px; min-height: 40px; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; text-align: center; font-variant-numeric: tabular-nums; -moz-appearance: textfield; appearance: textfield; }
+.stepper input::-webkit-outer-spin-button, .stepper input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.take-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .rewards { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .rewards li { position: relative; display: flex; align-items: center; gap: 12px; padding: 8px 8px 8px 12px; border: 1px solid var(--line); border-radius: var(--r-sm); overflow-wrap: anywhere; }
 .rewards li.ready { border-color: var(--c); }
@@ -334,6 +336,8 @@ details.panel.fold > textarea { margin-top: 12px; }
 .warn-text { color: var(--warn); }
 .gen-row { display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap; }
 .gen-row > .field { flex: 1 1 160px; }
+.steps { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 4px; overflow-wrap: anywhere; }
+.heart-n { align-items: center; }
 .ava-pick { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
 .ava-pick button { min-width: 44px; padding: 4px; font-size: 22px; border-color: transparent; background: transparent; }
 .ava-pick button.on { border-color: var(--ink); background: var(--soft); }

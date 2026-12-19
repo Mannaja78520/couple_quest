@@ -38,7 +38,7 @@ export type Account = {
   id: string; user: string; salt: string; hash: string; mustChange?: boolean;
   email?: string; // for the "send by email" button. Kept only in this browser, never in the repo.
 };
-export type Heart = { id: string; at: number; from: string; to: string; text: string; ack?: boolean }; // ack = the receiver has seen it
+export type Heart = { id: string; at: number; from: string; to: string; text: string; ack?: boolean; gone?: number }; // ack = the receiver has seen it, gone = taken back (when)
 /**
  * One request that the OTHER person has to answer. Nothing is given, spent or used before a "yes".
  * quest = "I finished this quest", give = "here are stamps for you", stamps = "may I have stamps",
@@ -55,6 +55,8 @@ export type Ask = {
   got?: string[];           // quest: free-text rewards that were given
   ack?: boolean;            // the asker has seen the answer
 };
+/** url = the Apps Script web app. token = a secret the script learns on first use, so the url alone is not enough. */
+export type SheetLink = { url: string; token: string };
 export type FeedItem = { id: string; at: number; by: string; emoji: string; text: string };
 
 export type Config = { players: Player[]; cards: CardType[]; quests: Quest[]; rules: string[] };
@@ -65,6 +67,7 @@ export type State = Config & {
   asks?: Ask[];
   rev?: Record<string, number>;  // record key -> time of its last change (see merge.ts)
   epoch?: string;                // new after a reset or an import, so other tabs do not mix old data back in
+  sheet?: SheetLink;             // the couple's own Google Sheet that keeps a copy of everything (see sheet.ts)
 };
 
 const KEY = "couple-quest-v1";
@@ -82,7 +85,7 @@ export async function fetchConfig(): Promise<Config> {
 
 export function fromConfig(c: Config): State {
   return {
-    ...c, version: 1, me: c.players[0]?.id ?? "a", sheets: [], hearts: [], asks: [], epoch: uid(),
+    ...c, cards: bothWays(c.cards, {}), version: 1, me: c.players[0]?.id ?? "a", sheets: [], hearts: [], asks: [], epoch: uid(),
     feed: [{ id: uid(), at: Date.now(), by: "", emoji: "✨", text: "start" }],
   };
 }
@@ -95,8 +98,24 @@ export function mergeConfig(s: State, c: Config): State {
     ...c.quests.map((q) => ({ ...q, status: old.get(q.id)?.status, days: old.get(q.id)?.days })),
     ...s.quests.filter((q) => !fileIds.has(q.id)),
   ];
-  return { ...s, players: c.players, cards: c.cards, rules: c.rules, quests };
+  return { ...s, players: c.players, cards: bothWays(c.cards, s.rev), rules: c.rules, quests };
 }
+
+/**
+ * Cards used to go one way only. Each person now has their own copy of every card, so both collect and both give.
+ * The copy has a fixed id (card id + "-2"), so two phones make the same card and never two.
+ */
+export function bothWays(cards: CardType[], rev: State["rev"]): CardType[] {
+  const ids = new Set(cards.map((c) => c.id));
+  return cards.flatMap((c) => {
+    const id = `${c.id}-2`;
+    // rev has a time = the copy was made before and then deleted on purpose: leave it deleted
+    if (c.id.endsWith("-2") || c.owner === c.giver || ids.has(id) || rev?.[`card:${id}`]) return [c];
+    return [c, { ...c, id, owner: c.giver, giver: c.owner, rewards: c.rewards.map((r) => ({ ...r })) }];
+  });
+}
+
+const OLD_RULE = "ปั๊มแสตมป์ทุกครั้ง ต้องเขียนเหตุผล", NEW_RULE = "ให้แสตมป์ได้ทันที จะเขียนเหตุผลหรือไม่ก็ได้";
 
 /** Bring data from older versions up to date. */
 export function fix(s: State): State {
@@ -109,8 +128,10 @@ export function fix(s: State): State {
     const to = approver(s, q);
     if (to) asks = [{ id: `old-${q.id}${day ?? ""}`, at: Date.now(), kind: "quest", from: q.doer, to, ref: q.id, day, text: q.title, state: "wait" }, ...asks];
   }
+  const cards = bothWays(s.cards, s.rev);
+  const rules = s.rules.map((r) => (r === OLD_RULE ? NEW_RULE : r)); // stamps no longer need a reason
   return {
-    ...s, asks, sheets: packAll(s.cards, s.sheets), epoch: s.epoch ?? uid(), rev: s.rev ?? {},
+    ...s, asks, cards, rules, sheets: packAll(cards, s.sheets), epoch: s.epoch ?? uid(), rev: s.rev ?? {},
     hearts: old ? s.hearts.map((h) => ({ ...h, ack: true })) : s.hearts,
   };
 }
@@ -188,6 +209,20 @@ function addStamps(s: State, card: CardType, count: number, reason: string, by: 
   const add = Array.from({ length: count }, (_, i): Stamp => ({ id: `${base}~${card.id}~${i}`, at: at + i, by, reason }))
     .filter((x) => !have.some((h) => h.id === x.id));
   return { ...withStamps(s, card, [...have, ...add]), feed: log(s, card.emoji, `stamp|${card.title}|${count}|${reason}`) };
+}
+
+/** The giver gives stamps at once. No answer needed, no reason needed. */
+export function giveStamps(s: State, card: CardType, n: number, reason: string): State {
+  if (n < 1 || s.me !== cardGiver(s, card)) return s;
+  return addStamps(s, card, Math.min(n, 999), reason, s.me, uid());
+}
+
+/** Either person on the card takes away the newest stamps. */
+export function takeStamps(s: State, card: CardType, n: number): State {
+  if (n < 1 || (s.me !== card.owner && s.me !== cardGiver(s, card))) return s;
+  const list = stampsOf(s, card.id).sort(byTime);
+  const out = withStamps(s, card, list.slice(0, Math.max(0, list.length - n)));
+  return { ...out, feed: log(s, "➖", `unstamp|${card.title}|${Math.min(n, list.length)}`) };
 }
 
 export function removeStamp(s: State, cardId: string, stampId: string): State {
@@ -306,7 +341,7 @@ export function answerAsk(s: State, id: string, yes: boolean): State {
 export function news(s: State, me: string) {
   return {
     answers: (s.asks ?? []).filter((a) => a.from === me && !a.ack && (a.state === "yes" || a.state === "no")),
-    hearts: s.hearts.filter((h) => h.to === me && h.from !== me && !h.ack),
+    hearts: s.hearts.filter((h) => h.to === me && h.from !== me && !h.ack && !h.gone),
   };
 }
 export function ackNews(s: State, me: string): State {
@@ -463,9 +498,20 @@ export const deleteQuest = (s: State, id: string): State => ({
   ...s, quests: s.quests.filter((q) => q.id !== id), asks: s.asks?.filter((a) => !(a.kind === "quest" && a.ref === id && a.state === "wait")),
 });
 
-export function sendHeart(s: State, to: string, text: string): State {
-  const h: Heart = { id: uid(), at: Date.now(), from: s.me, to, text };
-  return { ...s, hearts: [h, ...s.hearts].slice(0, 500), feed: log(s, "💌", `heart|${text}`) };
+export function sendHeart(s: State, to: string, text: string, n = 1): State {
+  const at = Date.now(), base = uid();
+  const hs: Heart[] = Array.from({ length: Math.max(1, Math.min(n, 99)) }, (_, k) => ({ id: k ? `${base}~${k}` : base, at: at + k, from: s.me, to, text }));
+  return { ...s, hearts: [...hs.reverse(), ...s.hearts].slice(0, 500), feed: log(s, "💌", `heart|${text}`) };
+}
+
+export const liveHearts = (s: State) => s.hearts.filter((h) => !h.gone);
+
+/** Take back the newest n hearts that this person has. Either person may do it. */
+export function takeHearts(s: State, who: string, n: number): State {
+  const ids = new Set(liveHearts(s).filter((h) => h.to === who).slice(0, Math.max(0, n)).map((h) => h.id));
+  if (!ids.size) return s;
+  const now = Date.now();
+  return { ...s, hearts: s.hearts.map((h) => (ids.has(h.id) ? { ...h, gone: now, ack: true } : h)), feed: log(s, "➖", `unheart|${ids.size}`) };
 }
 
 export function upsertCard(s: State, c: CardType): State {

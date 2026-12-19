@@ -12,6 +12,7 @@ import { AskSheet, GainSheet, PopView, SheetHost, SureSheet, type Pop, type Sure
 import { useNotices, usePair, type Pair } from "./live";
 import { stamp } from "./merge";
 import { pairKeyFrom } from "./sync";
+import { useSheet, type SheetStatus } from "./sheet";
 import { confetti } from "./fx";
 import { Ava, Icon, inkOf, timeAgo, type IconName } from "./ui";
 import { qaState, QA_MODES, type QaMode } from "./qa/worst";
@@ -32,6 +33,7 @@ export type Ctx = {
   /** Open the confirm pop-up of one request. */
   openAsk: (id: string) => void;
   pair: Pair;
+  sheet: { status: SheetStatus; now: () => void };
 };
 
 const TABS: { id: Tab; icon: IconName; key: keyof Text }[] = [
@@ -102,6 +104,7 @@ export function App() {
   const count = useRef(0);
   const typing = useTyping();
   const pair = usePair(s, setS, !!qa);
+  const gsheet = useSheet(s, setS, !!qa);
   const meId = session ? (session.admin ? s?.me ?? null : session.id) : null;
   useNotices(qa ? null : s, meId, t);
 
@@ -210,7 +213,7 @@ export function App() {
     update: (f) => setS((cur) => (cur ? stamp(cur, f(session.admin ? cur : { ...cur, me: session.id })) : cur)),
     // All data changed at once: leave the pair first, or the other phone's data would mix back in.
     replace: (next) => { pair.stop(); setS(next); },
-    sure: ask, pop: showPop, openAsk: setAsking, pair,
+    sure: ask, pop: showPop, openAsk: setAsking, pair, sheet: { status: gsheet.status, now: () => void gsheet.now() },
     go: (x) => { setTab(x); window.scrollTo({ top: 0 }); },
     setLang,
     logout: () => { setSession(null); setHelp(false); setSure(null); setAsking(null); setLater(new Set()); },
@@ -365,6 +368,8 @@ export function feedText(t: Text, s: State, f: FeedItem) {
     case "ask-coupon": return fmt(t.fAskCoupon, { by, text: a });
     case "ask-no": return fmt(t.fAskNo, { by, text: a });
     case "coupon": return fmt(t.fCoupon, { by, text: a });
+    case "unstamp": return fmt(t.fUnstamp, { by, card: a, n: b });
+    case "unheart": return fmt(t.fUnheart, { by, n: a });
     default: return f.text;
   }
 }

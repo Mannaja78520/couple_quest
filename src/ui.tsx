@@ -80,7 +80,9 @@ export function Stepper({ value, label, min = 1, max = 20, onChange }: { value: 
   return (
     <div className="stepper" role="group" aria-label={label}>
       <button type="button" aria-label="−1" disabled={value <= min} onClick={() => onChange(value - 1)}>−</button>
-      <output aria-live="polite">{value}</output>
+      <input type="number" inputMode="numeric" min={min} max={max} value={value} aria-label={label}
+        onChange={(e) => { const n = Math.round(Number(e.target.value)); if (e.target.value !== "" && n >= min && n <= max) onChange(n); }}
+        onFocus={(e) => e.currentTarget.select()} />
       <button type="button" aria-label="+1" disabled={value >= max} onClick={() => onChange(value + 1)}>+</button>
     </div>
   );

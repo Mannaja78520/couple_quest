@@ -1,7 +1,7 @@
 import { useState, type CSSProperties } from "react";
 import type { Ctx } from "./App";
 import { fmt } from "./text";
-import { askCoupon, askRedeem, askStamps, canRedeem, cardGiver, cardSheets, player, removeStamp, type CardType, type Coupon, type Sheet } from "./store";
+import { askCoupon, askRedeem, askStamps, canRedeem, cardGiver, cardSheets, giveStamps, player, takeStamps, type CardType, type Coupon, type Sheet } from "./store";
 import { AskLine } from "./Sheets";
 import { Ava, inkOf, Stepper, timeAgo } from "./ui";
 
@@ -11,9 +11,23 @@ const waiting = (ctx: Ctx) => (ctx.s.asks ?? []).filter((a) => a.state === "wait
 
 export function CardsView({ ctx }: { ctx: Ctx }) {
   const { s, t } = ctx;
+  const owners = s.players.filter((p) => s.cards.some((c) => c.owner === p.id));
+  const [pick, setPick] = useState(s.me);
+  const whose = owners.some((p) => p.id === pick) ? pick : owners[0]?.id;
+  const shown = s.cards.filter((c) => c.owner === whose || !owners.length);
   return (
     <>
-      <div className="list">{s.cards.map((c) => <CardFull key={c.id} ctx={ctx} card={c} />)}</div>
+      {owners.length > 1 && (
+        <fieldset className="seg"><legend className="sr">{t.whoseCards}</legend>
+          {owners.map((p) => (
+            <label key={p.id} className={p.id === whose ? "on" : ""}>
+              <input type="radio" name="whose" checked={p.id === whose} onChange={() => setPick(p.id)} />
+              <Ava p={p} ink={inkOf(s, p.id)} size="sm" /> {p.id === s.me ? t.mine : fmt(t.cardsOf, { name: p.name })}
+            </label>
+          ))}
+        </fieldset>
+      )}
+      <div className="list">{shown.map((c) => <CardFull key={c.id} ctx={ctx} card={c} />)}</div>
       <Coupons ctx={ctx} />
       {s.rules.length > 0 && (
         <details className="panel rules">
@@ -60,33 +74,49 @@ function Coupons({ ctx }: { ctx: Ctx }) {
   );
 }
 
-/** The giver offers stamps, or the collector asks for them. Either way the other person has to accept. */
+/** The giver gives stamps at once. The collector asks for them, and the giver answers. A reason is optional. */
 function StampForm({ ctx, card, giving, to }: { ctx: Ctx; card: CardType; giving: boolean; to: string }) {
   const { t } = ctx;
   const [reason, setReason] = useState("");
   const [n, setN] = useState(1);
-  const [bad, setBad] = useState(false);
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     const why = reason.trim();
-    if (!why) return setBad(true);
-    ctx.sure({
-      emoji: card.emoji, title: fmt(giving ? t.sureGive : t.sureAsk, { name: to, n }), body: `${card.title} · ${why}`, yes: t.yesSend,
-      run: () => {
-        ctx.update((x) => askStamps(x, card, n, why));
-        ctx.pop({ emoji: "📨", text: fmt(t.popSent, { name: to }) });
-        setReason(""); setN(1);
-      },
-    });
+    if (giving) {
+      ctx.update((x) => giveStamps(x, card, n, why));
+      ctx.pop({ emoji: card.emoji, text: fmt(t.popGave, { name: to, n }), big: true });
+    } else {
+      ctx.update((x) => askStamps(x, card, n, why));
+      ctx.pop({ emoji: "📨", text: fmt(t.popSent, { name: to }) });
+    }
+    setReason(""); setN(1);
   };
   return (
     <form className="stamp-form" onSubmit={submit}>
-      <label className="field grow"><span>{t.reason}</span>
-        <input value={reason} maxLength={120} placeholder={t.reasonPh} aria-invalid={bad} enterKeyHint="send" onChange={(e) => { setReason(e.target.value); setBad(false); }} /></label>
-      <div className="field"><span>{t.count}</span><Stepper value={n} label={t.count} onChange={setN} /></div>
+      <label className="field grow"><span>{t.reasonOpt}</span>
+        <input value={reason} maxLength={120} placeholder={t.reasonPh} enterKeyHint="send" onChange={(e) => setReason(e.target.value)} /></label>
+      <div className="field"><span>{t.count}</span><Stepper value={n} max={999} label={t.count} onChange={setN} /></div>
       <button className="primary stamp-btn">{card.emoji} {giving ? t.giveBtn : t.askBtn}</button>
-      {bad && <p className="err small" role="alert">{t.needReason}</p>}
     </form>
+  );
+}
+
+/** Either person takes stamps off the card at once. */
+function TakeForm({ ctx, card, have }: { ctx: Ctx; card: CardType; have: number }) {
+  const { t } = ctx;
+  const [n, setN] = useState(1);
+  const k = Math.min(n, have);
+  return (
+    <details className="ask-fold">
+      <summary>➖ {t.takeStamps}</summary>
+      <div className="take-row">
+        <Stepper value={k} max={Math.max(1, have)} label={t.count} onChange={setN} />
+        <button className="danger" onClick={() => ctx.sure({
+          emoji: "➖", title: fmt(t.sureTake2, { n: k }), body: card.title, yes: t.yesTake2,
+          run: () => { ctx.update((x) => takeStamps(x, card, k)); setN(1); },
+        })}>{fmt(t.takeN, { n: k })}</button>
+      </div>
+    </details>
   );
 }
 
@@ -97,9 +127,10 @@ function CardFull({ ctx, card }: { ctx: Ctx; card: CardType }) {
   const owner = player(s, card.owner), giver = player(s, giverId);
   const giving = s.me === giverId, mine = s.me === card.owner;
   const sheets = cardSheets(s, card), stamps = sheets.flatMap((x) => x.stamps);
-  const last = stamps[stamps.length - 1], show = stamps.find((x) => x.id === picked);
+  const show = stamps.find((x) => x.id === picked);
   const asks = waiting(ctx).filter((a) => a.ref === card.id);
   const moving = asks.filter((a) => a.kind === "give" || a.kind === "stamps");
+  const open = moving.filter((a) => a.kind === "stamps"); // old "give" offers still show until answered
   const other = giving ? owner.name : giver.name;
 
   return (
@@ -113,16 +144,12 @@ function CardFull({ ctx, card }: { ctx: Ctx; card: CardType }) {
       {show && <p className="stamp-info pop">{show.reason} · {player(s, show.by).name} · {new Date(show.at).toLocaleDateString(lang)}</p>}
 
       {moving.map((a) => <div key={a.id} className="ask-row"><span className="grow small">{card.emoji} +{a.n ?? 1} · {a.text}</span><AskLine ctx={ctx} a={a} /></div>)}
-      {moving.length === 0 && giving && <StampForm ctx={ctx} card={card} giving to={other} />}
-      {moving.length === 0 && mine && !giving && (
+      {giving && <StampForm ctx={ctx} card={card} giving to={other} />}
+      {open.length === 0 && mine && !giving && (
         <details className="ask-fold"><summary>🙋 {t.askMore}</summary><StampForm ctx={ctx} card={card} giving={false} to={other} /></details>
       )}
       {!giving && !mine && <p className="muted small">✋ {fmt(t.onlyGiver, { giver: giver.name })}</p>}
-      {giving && last && (
-        <button className="ghost small undo" onClick={() => ctx.sure({
-          emoji: "↩️", title: t.sureUndo, body: last.reason, yes: t.undo, run: () => ctx.update((x) => removeStamp(x, card.id, last.id)),
-        })}>↩ {t.undo}</button>
-      )}
+      {(giving || mine) && stamps.length > 0 && <TakeForm ctx={ctx} card={card} have={stamps.length} />}
 
       {card.rewards.length > 0 && (
         <>
