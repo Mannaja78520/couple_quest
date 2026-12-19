@@ -3,7 +3,7 @@ import type { Ctx } from "./App";
 import { Ava, Icon, inkOf, timeAgo } from "./ui";
 import { fmt } from "./text";
 import {
-  MSG_MAX, REACTIONS, STICKERS, chatOf, clearChat, msgText, player, reactMsg, seeChat, sendMsg, unreadChat, unsendMsg, type Msg,
+  MSG_MAX, REACTIONS, STICKERS, chatFor, clearChat, hideMsg, msgText, player, reactMsg, seeChat, sendMsg, unreadChat, unsendMsg, type Msg,
 } from "./store";
 
 const GAP = 10 * 60_000; // show the time again after 10 quiet minutes
@@ -27,7 +27,7 @@ function firstEmoji(text: string): string {
 
 export function ChatView({ ctx }: { ctx: Ctx }) {
   const { s, t, lang } = ctx;
-  const chat = chatOf(s);
+  const chat = chatFor(s, s.me);
   const [text, setText] = useState("");
   const [open, setOpen] = useState<string | null>(null);   // message whose actions are shown
   const [replyTo, setReplyTo] = useState<Msg | null>(null);
@@ -92,11 +92,11 @@ export function ChatView({ ctx }: { ctx: Ctx }) {
     setOpen(null);
   };
   const clearAll = () => ctx.sure({
-    emoji: "🗑️", title: t.chatClearSure, body: t.chatClearBody, yes: t.chatClear,
+    emoji: "🗑️", title: t.chatClearSure, body: fmt(t.chatClearBody, { name: other.name }), yes: t.chatClear,
     run: () => { ctx.update(clearChat); setOpen(null); setReplyTo(null); ctx.toast(t.chatCleared); },
   });
 
-  const byId = new Map(chat.map((m) => [m.id, m]));
+  const byId = new Map(chat.map((m) => [m.id, m])); // a reply to a message I deleted shows "deleted"
   const lastMine = [...chat].reverse().find((m) => m.from === s.me);
 
   return (
@@ -176,9 +176,12 @@ export function ChatView({ ctx }: { ctx: Ctx }) {
                         <Icon name="reply" size={16} /> {t.chatReply}
                       </button>
                       {!m.sticker && <button className="small" onClick={() => copy(m)}><Icon name="copy" size={16} /> {t.chatCopy}</button>}
+                      <button className="small" onClick={() => { ctx.update((x) => hideMsg(x, m.id)); setOpen(null); }}>
+                        <Icon name="trash" size={16} /> {t.chatHide}
+                      </button>
                       {mine && (
                         <button className="small danger" onClick={() => { ctx.update((x) => unsendMsg(x, m.id)); setOpen(null); }}>
-                          <Icon name="trash" size={16} /> {t.chatUnsend}
+                          <Icon name="undo" size={16} /> {t.chatUnsend}
                         </button>
                       )}
                     </div>

@@ -20,10 +20,12 @@ function flatten(s: State): Records {
   for (const c of s.cards) m.set(`card:${c.id}`, c);
   for (const p of s.players) m.set(`pl:${p.id}`, p);
   // Chat: each reaction is its own record, so two people reacting at once both count.
-  for (const { re, ...msg } of s.chat ?? []) {
+  for (const { re, hide, ...msg } of s.chat ?? []) {
     m.set(`msg:${msg.id}`, msg);
     for (const [who, e] of Object.entries(re ?? {})) m.set(`mre:${msg.id}:${who}`, e);
+    for (const [who, at] of Object.entries(hide ?? {})) m.set(`mhide:${msg.id}:${who}`, at);
   }
+  for (const [who, at] of Object.entries(s.chatCut ?? {})) m.set(`ccut:${who}`, at);
   for (const [who, at] of Object.entries(s.chatSeen ?? {})) m.set(`cs:${who}`, at);
   for (const [who, topic] of Object.entries(s.push ?? {})) m.set(`push:${who}`, topic);
   m.set("rules", s.rules);
@@ -123,7 +125,12 @@ function rebuild(mine: State, m: Records): State {
     const i = k.lastIndexOf(":"), id = k.slice(0, i);
     re.set(id, { ...re.get(id), [k.slice(i + 1)]: e });
   }
-  const chat = [...pick<Msg>("msg:").values()].sort((x, y) => x.at - y.at).map((x) => ({ ...x, re: re.get(x.id) }));
+  const hide = new Map<string, Record<string, number>>();
+  for (const [k, at] of pick<number>("mhide:")) {
+    const i = k.lastIndexOf(":"), id = k.slice(0, i);
+    hide.set(id, { ...hide.get(id), [k.slice(i + 1)]: at });
+  }
+  const chat = [...pick<Msg>("msg:").values()].sort((x, y) => x.at - y.at).map((x) => ({ ...x, re: re.get(x.id), hide: hide.get(x.id) }));
   return {
     ...mine, quests, cards, sheets,
     players: order<Player>(mine.players, pick<Player>("pl:")),
@@ -132,7 +139,7 @@ function rebuild(mine: State, m: Records): State {
     coupons: [...pick<Coupon>("cp:").values()].sort(newest),
     asks: [...pick<Ask>("ask:").values()].sort(newest),
     accounts: order<Account>(mine.accounts ?? [], pick<Account>("acc:")).map((x) => ({ ...x, email: email.get(x.id) })),
-    chat, chatSeen: Object.fromEntries(pick<number>("cs:")), push: Object.fromEntries(pick<string>("push:")),
+    chat, chatSeen: Object.fromEntries(pick<number>("cs:")), chatCut: Object.fromEntries(pick<number>("ccut:")), push: Object.fromEntries(pick<string>("push:")),
   };
 }
 
