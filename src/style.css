@@ -480,7 +480,7 @@ main.chat-on > .help { max-height: 40%; overflow-y: auto; flex: none; }
 main.chat-on > .view { flex: 1; min-height: 0; }
 .chat { display: flex; flex-direction: column; gap: 8px; flex: 1; min-height: 0; }
 /* column-reverse: the list opens at the newest message and stays there when new ones come in */
-.msgs-scroll { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column-reverse; overscroll-behavior: contain; margin: 0 -16px; padding: 0 16px; }
+.msgs-scroll { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; touch-action: pan-y; display: flex; flex-direction: column-reverse; overscroll-behavior: contain; margin: 0 -16px; padding: 0 16px; }
 .msgs-scroll > * { flex: none; }
 .chat-head { display: flex; align-items: center; gap: 8px; }
 .chat-head h2 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -491,12 +491,18 @@ main.chat-on > .view { flex: 1; min-height: 0; }
 .msg.tail { margin-bottom: 8px; }
 .msg.has-re:not(.tail) { margin-bottom: 14px; }
 /* day label: stays at the top of the list while you scroll through that day, like Instagram */
-.day-sep { position: sticky; top: 0; z-index: 1; display: flex; justify-content: center; padding: 10px 0 6px; pointer-events: none; }
+.day-sep { z-index: 1; display: flex; justify-content: center; padding: 10px 0 6px; pointer-events: none; }
 .day-sep span { padding: 2px 12px; border-radius: 12px; font-size: 12px; font-weight: 600; color: var(--muted); background: var(--soft); border: 1px solid var(--line); }
+.day-sep.sticky { position: sticky; top: 0; }
 .msg-clock { font-size: 11px; margin-top: 2px; }
+/* each message's time waits just off the right edge; sliding the list left shows it */
+.msgs { position: relative; touch-action: pan-y; }
+.msg { position: relative; }
+.msg-at { position: absolute; right: -76px; width: 52px; top: 50%; transform: translateY(-50%); font-size: 11px; text-align: left; pointer-events: none; }
 .msg.mine .msg-clock { align-self: flex-end; }
 .msg.theirs .msg-clock { padding-left: 34px; }
 .msg.has-re .msg-clock { margin-top: 14px; }
+@media (prefers-reduced-motion: reduce) { .msgs { transition: none !important; } }
 .msg-row { display: flex; align-items: flex-end; gap: 6px; max-width: 100%; }
 .msg.mine .msg-row { justify-content: flex-end; }
 .msg-ava { width: 28px; flex: none; }
