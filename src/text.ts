@@ -99,6 +99,7 @@ const th = {
   ntfySent: "ส่งทดสอบแล้ว ดูแจ้งเตือนในมือถือ", ntfyFail: "ส่งไม่ได้ ตรวจเน็ตแล้วลองใหม่", ntfyTheirsOn: "{name} เปิดไว้แล้ว เวลาคุณกดอะไรให้ {name} จะเด้งที่มือถือเขาทันที", ntfyTheirsOff: "{name} ยังไม่ได้เปิด ให้ {name} เปิดที่ตั้งค่าในเครื่องของเขา",
   chatMoreEmoji: "อีโมจิอื่น", chatEmojiKb: "เลือกจากคีย์บอร์ดอีโมจิของเครื่อง หรือกดจากด้านล่าง",
   chatHide: "ลบเฉพาะฉัน",
+  chatToday: "วันนี้", chatYesterday: "เมื่อวาน",
 };
 
 type T = typeof th;
@@ -199,6 +200,7 @@ const en: T = {
   ntfySent: "Test sent. Check your phone.", ntfyFail: "Could not send. Check the internet and try again.", ntfyTheirsOn: "{name} has it on: what you do for {name} pops up on their phone at once.", ntfyTheirsOff: "{name} hasn't turned it on yet. They can do it in Settings on their phone.",
   chatMoreEmoji: "More emoji", chatEmojiKb: "Pick from your phone's emoji keyboard, or tap one below",
   chatHide: "Delete for me",
+  chatToday: "Today", chatYesterday: "Yesterday",
 };
 
 const zh: T = {
@@ -297,6 +299,7 @@ const zh: T = {
   ntfySent: "已发送测试，请查看手机。", ntfyFail: "发送失败，请检查网络后重试。", ntfyTheirsOn: "{name}已开启：你为{name}做的事会立刻在对方手机上提醒。", ntfyTheirsOff: "{name}还没开启，请对方在自己手机的设置中开启。",
   chatMoreEmoji: "更多表情", chatEmojiKb: "从手机的表情键盘选择，或点下面的表情",
   chatHide: "仅为自己删除",
+  chatToday: "今天", chatYesterday: "昨天",
 };
 
 const ja: T = {
@@ -395,6 +398,7 @@ const ja: T = {
   ntfySent: "テストを送りました。スマホを確認してください。", ntfyFail: "送れませんでした。ネットを確認してもう一度。", ntfyTheirsOn: "{name}はオンです：{name}へのアクションはすぐ相手のスマホに通知されます。", ntfyTheirsOff: "{name}はまだオンにしていません。相手のスマホの設定でオンにできます。",
   chatMoreEmoji: "ほかの絵文字", chatEmojiKb: "スマホの絵文字キーボードから選ぶか、下から選んでください",
   chatHide: "自分だけ削除",
+  chatToday: "今日", chatYesterday: "昨日",
 };
 
 export type Text = T;

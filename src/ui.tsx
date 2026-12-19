@@ -12,6 +12,22 @@ export const inkOf = (s: State, id: string) => (s.players.findIndex((p) => p.id 
 export const timeAgo = (at: number, lang: Lang) =>
   new Date(at).toLocaleString(LOCALE[lang], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
 
+/** Time of day only, e.g. 14:05. */
+export const clock = (at: number, lang: Lang) =>
+  new Date(at).toLocaleTimeString(LOCALE[lang], { hour: "2-digit", minute: "2-digit" });
+
+/** "Today", "Yesterday", a weekday this week, or a date: the label above each day of chat. */
+export function dayLabel(at: number, lang: Lang, today: string, yesterday: string) {
+  const d = new Date(at), now = new Date();
+  const start = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const days = Math.round((start(now) - start(d)) / 86400000);
+  if (days === 0) return today;
+  if (days === 1) return yesterday;
+  if (days > 1 && days < 7) return d.toLocaleDateString(LOCALE[lang], { weekday: "long" });
+  return d.toLocaleDateString(LOCALE[lang], { day: "numeric", month: "short", year: d.getFullYear() === now.getFullYear() ? undefined : "numeric" });
+}
+export const sameDay = (a: number, b: number) => new Date(a).toDateString() === new Date(b).toDateString();
+
 /** Postmark date, same in every language: day/month. */
 export const pmDate = (at: number) => {
   const d = new Date(at);

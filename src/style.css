@@ -471,8 +471,17 @@ details.panel.fold > textarea { margin-top: 12px; }
 code.topic { font-size: 14px; padding: 10px 12px; border-radius: var(--r-sm); background: var(--soft); overflow-wrap: anywhere; align-self: center; }
 
 /* ---------- chat ---------- */
-main.chat-on { padding-bottom: calc(150px + env(safe-area-inset-bottom, 0px)); }
-.chat { display: flex; flex-direction: column; gap: 8px; }
+/* On the chat tab the page stays still like a chat app: header on top, messages scroll in between, typing box at the bottom. */
+html.chat-mode, html.chat-mode body { height: 100%; overflow: hidden; }
+html.chat-mode #root { height: 100vh; height: 100dvh; display: flex; flex-direction: column; }
+html.chat-mode .top { flex: none; }
+main.chat-on { flex: 1; min-height: 0; width: 100%; padding-top: 8px; padding-bottom: calc(61px + env(safe-area-inset-bottom, 0px)); gap: 8px; }
+main.chat-on > .help { max-height: 40%; overflow-y: auto; flex: none; }
+main.chat-on > .view { flex: 1; min-height: 0; }
+.chat { display: flex; flex-direction: column; gap: 8px; flex: 1; min-height: 0; }
+/* column-reverse: the list opens at the newest message and stays there when new ones come in */
+.msgs-scroll { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column-reverse; overscroll-behavior: contain; margin: 0 -16px; padding: 0 16px; }
+.msgs-scroll > * { flex: none; }
 .chat-head { display: flex; align-items: center; gap: 8px; }
 .chat-head h2 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .danger-text { color: var(--err) !important; flex: none; }
@@ -480,8 +489,14 @@ main.chat-on { padding-bottom: calc(150px + env(safe-area-inset-bottom, 0px)); }
 .msgs { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
 .msg { display: flex; flex-direction: column; }
 .msg.tail { margin-bottom: 8px; }
-.msg.has-re { margin-bottom: 14px; }
-.msg-time { align-self: center; margin: 12px 0 6px; }
+.msg.has-re:not(.tail) { margin-bottom: 14px; }
+/* day label: stays at the top of the list while you scroll through that day, like Instagram */
+.day-sep { position: sticky; top: 0; z-index: 1; display: flex; justify-content: center; padding: 10px 0 6px; pointer-events: none; }
+.day-sep span { padding: 2px 12px; border-radius: 12px; font-size: 12px; font-weight: 600; color: var(--muted); background: var(--soft); border: 1px solid var(--line); }
+.msg-clock { font-size: 11px; margin-top: 2px; }
+.msg.mine .msg-clock { align-self: flex-end; }
+.msg.theirs .msg-clock { padding-left: 34px; }
+.msg.has-re .msg-clock { margin-top: 14px; }
 .msg-row { display: flex; align-items: flex-end; gap: 6px; max-width: 100%; }
 .msg.mine .msg-row { justify-content: flex-end; }
 .msg-ava { width: 28px; flex: none; }
@@ -511,7 +526,6 @@ main.chat-on { padding-bottom: calc(150px + env(safe-area-inset-bottom, 0px)); }
   background: var(--surface); border: 1px solid var(--line); animation: pop 200ms var(--ease-out) both;
 }
 .msg.mine .re-pill { right: auto; left: 8px; }
-.msg-seen { align-self: flex-end; margin-top: -4px; }
 .msg-menu { display: flex; flex-direction: column; gap: 6px; margin: 6px 0 10px; }
 .msg.mine .msg-menu { align-items: flex-end; }
 .msg.theirs .msg-menu { padding-left: 34px; }
@@ -526,11 +540,7 @@ main.chat-on { padding-bottom: calc(150px + env(safe-area-inset-bottom, 0px)); }
 .re-grid button.on { background: var(--soft); }
 .msg-acts { display: flex; flex-wrap: wrap; gap: 6px; }
 .msg-acts button { display: inline-flex; align-items: center; gap: 4px; }
-.composer {
-  position: fixed; left: 0; right: 0; bottom: calc(61px + env(safe-area-inset-bottom, 0px)); z-index: 19;
-  background: var(--paper); border-top: 1px solid var(--line); padding: 8px 12px;
-}
-.composer > * { max-width: 696px; margin-left: auto; margin-right: auto; }
+.composer { flex: none; margin: 0 -16px; background: var(--paper); border-top: 1px solid var(--line); padding: 8px 12px; }
 .compose-row { display: flex; align-items: flex-end; gap: 6px; }
 .compose-row textarea { resize: none; min-height: 44px; max-height: 132px; border-radius: 22px; padding: 10px 16px; line-height: 1.4; display: block; }
 .compose-row > button { flex: none; min-width: 44px; padding: 0; border-radius: 50%; }

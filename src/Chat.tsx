@@ -1,12 +1,12 @@
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
+import { Fragment, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import type { Ctx } from "./App";
-import { Ava, Icon, inkOf, timeAgo } from "./ui";
+import { Ava, Icon, clock, dayLabel, inkOf, sameDay, timeAgo } from "./ui";
 import { fmt } from "./text";
 import {
   MSG_MAX, REACTIONS, STICKERS, chatFor, clearChat, hideMsg, msgText, player, reactMsg, seeChat, sendMsg, unreadChat, unsendMsg, type Msg,
 } from "./store";
 
-const GAP = 10 * 60_000; // show the time again after 10 quiet minutes
+const GAP = 10 * 60_000; // messages closer than this sit together and share one time
 /** Up to 3 emoji and nothing else: shown big, like a sticker. */
 const bigEmoji = (t: string) => {
   const x = t.replace(/\s/g, "");
@@ -35,7 +35,7 @@ export function ChatView({ ctx }: { ctx: Ctx }) {
   const [more, setMore] = useState(false); // the "+" emoji list under the open message
   const box = useRef<HTMLTextAreaElement>(null);
   const lastTap = useRef({ id: "", at: 0 });
-  const stick = useRef(true); // keep the newest message in view while it is in view
+  const list = useRef<HTMLDivElement>(null); // the scrolling message list; newest at the bottom
   const other = s.players.find((p) => p.id !== s.me) ?? player(s, s.me);
   const theirSeen = s.chatSeen?.[other.id] ?? 0;
   const unread = unreadChat(s, s.me).length;
@@ -49,14 +49,12 @@ export function ChatView({ ctx }: { ctx: Ctx }) {
     return () => document.removeEventListener("visibilitychange", see);
   }, [unread]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // The page itself does not scroll on the chat tab: only the message list does, and it starts at the newest message.
   useEffect(() => {
-    const on = () => { stick.current = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 120; };
-    window.addEventListener("scroll", on, { passive: true });
-    return () => window.removeEventListener("scroll", on);
+    document.documentElement.classList.add("chat-mode");
+    return () => document.documentElement.classList.remove("chat-mode");
   }, []);
-  useLayoutEffect(() => {
-    if (stick.current) window.scrollTo({ top: document.documentElement.scrollHeight });
-  }, [chat.length, stickers, replyTo]);
+  const toBottom = () => { const el = list.current; if (el) el.scrollTop = 0; }; // column-reverse: 0 = the bottom
 
   // Grow the box with the text, up to 5 lines.
   useLayoutEffect(() => {
@@ -68,7 +66,7 @@ export function ChatView({ ctx }: { ctx: Ctx }) {
 
   const send = (sticker?: string) => {
     if (!sticker && !text.trim()) return;
-    stick.current = true;
+    toBottom();
     ctx.update((x) => sendMsg(x, text, sticker, replyTo?.id));
     if (!sticker) setText("");
     setReplyTo(null);
@@ -109,6 +107,7 @@ export function ChatView({ ctx }: { ctx: Ctx }) {
         )}
       </div>
 
+      <div className="msgs-scroll" ref={list}>
       {chat.length === 0 ? (
         <div className="panel state muted chat-empty">
           <p className="chat-empty-emoji" aria-hidden="true">💬</p>
@@ -119,14 +118,16 @@ export function ChatView({ ctx }: { ctx: Ctx }) {
         <ol className="msgs">
           {chat.map((m, i) => {
             const mine = m.from === s.me, prev = chat[i - 1], next = chat[i + 1];
-            const showTime = !prev || m.at - prev.at > GAP;
-            const tail = !next || next.from !== m.from || next.at - m.at > GAP;
+            const newDay = !prev || !sameDay(prev.at, m.at);
+            const tail = !next || next.from !== m.from || next.at - m.at > GAP || !sameDay(next.at, m.at);
+            const seen = m === lastMine && theirSeen >= m.at;
             const quoted = m.reply ? byId.get(m.reply) : undefined;
             const big = !!m.sticker || bigEmoji(m.text);
             const re = Object.entries(m.re ?? {});
             return (
-              <li key={m.id} className={`msg ${mine ? "mine" : "theirs"} ${tail ? "tail" : ""} ${re.length ? "has-re" : ""}`}>
-                {showTime && <time className="msg-time muted small">{timeAgo(m.at, lang)}</time>}
+              <Fragment key={m.id}>
+              {newDay && <li className="day-sep"><span>{dayLabel(m.at, lang, t.chatToday, t.chatYesterday)}</span></li>}
+              <li className={`msg ${mine ? "mine" : "theirs"} ${tail ? "tail" : ""} ${re.length ? "has-re" : ""}`}>
                 <div className="msg-row">
                   {!mine && <span className="msg-ava">{tail && <Ava p={player(s, m.from)} ink={inkOf(s, m.from)} size="sm" />}</span>}
                   <div className="msg-col">
@@ -187,12 +188,19 @@ export function ChatView({ ctx }: { ctx: Ctx }) {
                     </div>
                   </div>
                 )}
-                {m === lastMine && theirSeen >= m.at && <p className="msg-seen muted small">{t.chatSeen}</p>}
+                {(tail || seen || open === m.id) && (
+                  <p className="msg-clock muted">
+                    <time dateTime={new Date(m.at).toISOString()} title={timeAgo(m.at, lang)}>{clock(m.at, lang)}</time>
+                    {seen && ` · ${t.chatSeen}`}
+                  </p>
+                )}
               </li>
+              </Fragment>
             );
           })}
         </ol>
       )}
+      </div>
 
       <div className="composer">
         {stickers && (
