@@ -4,8 +4,9 @@ import {
   addPlayer, clearSaved, deleteCard, emailOf, exportCode, fetchConfig, fromConfig, hasLogin, importCode, mergeConfig, player, removePlayer,
   setEmail, setLogin, uid, upsertCard, userTaken, type CardType, type Reward,
 } from "./store";
-import { Ava, Icon, inkOf } from "./ui";
-import { LANGS, type Lang } from "./text";
+import { Ava, Icon, inkOf, timeAgo } from "./ui";
+import { fmt, LANGS, type Lang } from "./text";
+import { newSheetLink, SCRIPT_URL } from "./sheet";
 import { PairPanel } from "./Share";
 import { canNotify, notifyBlocked, notifyOn, setNotify } from "./notify";
 
@@ -32,6 +33,7 @@ export function SettingsView({ ctx }: { ctx: Ctx }) {
         <PairPanel ctx={ctx} />
       </section>
       <NotePanel ctx={ctx} />
+      <SheetPanel ctx={ctx} />
 
       <section className="panel form">
         <h2>{session.admin ? t.accounts : t.myAccount}</h2>
@@ -50,7 +52,7 @@ export function SettingsView({ ctx }: { ctx: Ctx }) {
         {s.cards.map((c) => (
           <div key={c.id} className="edit-card" style={{ borderColor: c.color }}>
             <button className="ghost wide left" aria-expanded={open === c.id} onClick={() => setOpen(open === c.id ? null : c.id)}>
-              {c.emoji} {c.title} <span className="muted">{open === c.id ? "▲" : "▼"}</span>
+              {c.emoji} {c.title} <span className="muted small">· {player(s, c.owner).name}</span> <span className="muted">{open === c.id ? "▲" : "▼"}</span>
             </button>
             {open === c.id && <CardEditor ctx={ctx} card={c} />}
           </div>
@@ -90,6 +92,57 @@ function NotePanel({ ctx: { t } }: { ctx: Ctx }) {
       <p className="muted small" role="status">{on ? `✓ ${t.noteIsOn}. ` : ""}{hint}</p>
       {canNotify() && !notifyBlocked() && (
         <button className={on ? "" : "primary"} onClick={() => setNotify(!on).then(setOn, () => setOn(false))}>{on ? t.noteOff : t.noteOn}</button>
+      )}
+    </section>
+  );
+}
+
+/** Keep everything in the couple's own Google Sheet. Set once; the other phone gets the link through the pair. */
+function SheetPanel({ ctx }: { ctx: Ctx }) {
+  const { s, t, lang } = ctx;
+  const [url, setUrl] = useState("");
+  const [bad, setBad] = useState(false);
+  const st = ctx.sheet.status;
+  const copy = () => fetch("./google-sheet-script.gs", { cache: "no-store" })
+    .then((r) => (r.ok ? r.text() : Promise.reject(new Error(String(r.status)))))
+    .then((code) => navigator.clipboard.writeText(code))
+    .then(() => ctx.toast(t.sheetCopied), () => ctx.toast(t.copyFail));
+  return (
+    <section className="panel form" id="sheet">
+      <h2>📊 {t.sheetTitle}</h2>
+      {!s.sheet ? (
+        <>
+          <p className="muted small">{t.sheetHint}</p>
+          <ol className="steps small">{t.sheetSteps.split("\n").map((x) => <li key={x}>{x.replace(/^\d+\.\s*/, "")}</li>)}</ol>
+          <button onClick={copy}><Icon name="copy" /> {t.sheetCopy}</button>
+          <form className="form" onSubmit={(e) => {
+            e.preventDefault();
+            if (!SCRIPT_URL.test(url.trim())) return setBad(true);
+            ctx.update((x) => ({ ...x, sheet: newSheetLink(url) }));
+            setUrl("");
+          }}>
+            <label className="field"><span>{t.sheetUrl}</span>
+              <input value={url} inputMode="url" autoComplete="off" spellCheck={false} placeholder="https://script.google.com/macros/s/…/exec"
+                aria-invalid={bad} onChange={(e) => { setUrl(e.target.value); setBad(false); }} /></label>
+            {bad && <p className="err small" role="alert">{t.sheetBadUrl}</p>}
+            <button className="primary">{t.sheetSave}</button>
+          </form>
+          <p className="muted small">🛟 {t.sheetSafe}</p>
+        </>
+      ) : (
+        <>
+          <p className="pair-state" role="status">
+            <span className={`dot-state${st.at && !st.err ? " on" : ""}`} aria-hidden="true" />
+            <span>{st.err ? fmt(t.sheetErr, { err: st.err === "token" ? t.sheetToken : st.err }) : st.at ? fmt(t.sheetOk, { time: timeAgo(st.at, lang) }) : t.sheetWait}</span>
+          </p>
+          <div className="gen-row">
+            <button disabled={st.busy} onClick={ctx.sheet.now}>{t.sheetNow}</button>
+            <button className="ghost small" onClick={() => ctx.sure({
+              emoji: "📊", title: t.sheetStopSure, body: t.sheetStopBody, yes: t.sheetStop, run: () => ctx.update((x) => ({ ...x, sheet: undefined })),
+            })}>{t.sheetStop}</button>
+          </div>
+          <p className="muted small">🔒 {t.sheetRisk}</p>
+        </>
       )}
     </section>
   );

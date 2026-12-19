@@ -20,11 +20,12 @@ function flatten(s: State): Records {
   for (const c of s.cards) m.set(`card:${c.id}`, c);
   for (const p of s.players) m.set(`pl:${p.id}`, p);
   m.set("rules", s.rules);
+  if (s.sheet) m.set("sheet", s.sheet);
   return m;
 }
 
 /** Same text for the same value, whatever the order of the keys. */
-function text(v: unknown): string {
+export function text(v: unknown): string {
   if (Array.isArray(v)) return `[${v.map(text).join()}]`;
   if (v && typeof v === "object") {
     return `{${Object.entries(v).filter(([, x]) => x !== undefined).sort(([a], [b]) => (a < b ? -1 : 1)).map(([k, x]) => `${k}:${text(x)}`).join()}}`;
@@ -47,13 +48,15 @@ export function stamp(prev: State, next: State): State {
 export const claim = (s: State): State =>
   ({ ...s, rev: { ...Object.fromEntries([...flatten(s).keys()].map((k) => [k, 1])), ...s.rev } });
 
-function union<T extends { id: string; at: number; ack?: boolean }>(a: T[], b: T[], max: number): T[] {
+function union<T extends { id: string; at: number; ack?: boolean; gone?: number }>(a: T[], b: T[], max: number): T[] {
   const have = new Map(a.map((x) => [x.id, x]));
   let changed = false;
   for (const x of b) {
     const mine = have.get(x.id);
     if (!mine) { have.set(x.id, x); changed = true; }
-    else if (x.ack && !mine.ack) { have.set(x.id, { ...mine, ack: true }); changed = true; }
+    else if ((x.ack && !mine.ack) || (x.gone && !mine.gone)) {
+      have.set(x.id, { ...mine, ack: mine.ack || x.ack, gone: mine.gone || x.gone }); changed = true;
+    }
   }
   if (!changed) return a;
   const out = [...have.values()].sort((x, y) => y.at - x.at).slice(0, max);
@@ -112,17 +115,18 @@ function rebuild(mine: State, m: Records): State {
     ...mine, quests, cards, sheets,
     players: order<Player>(mine.players, pick<Player>("pl:")),
     rules: (m.get("rules") as string[]) ?? mine.rules,
+    sheet: m.get("sheet") as State["sheet"],
     coupons: [...pick<Coupon>("cp:").values()].sort(newest),
     asks: [...pick<Ask>("ask:").values()].sort(newest),
     accounts: order<Account>(mine.accounts ?? [], pick<Account>("acc:")).map((x) => ({ ...x, email: email.get(x.id) })),
   };
 }
 
-/** What is sent to the other phone: no emails, no "who am I here", and only recent history. */
-export function outgoing(s: State): State {
+/** What is sent to the other phone: no emails, no "who am I here", and only recent history (all of it for the Google Sheet). */
+export function outgoing(s: State, all = false): State {
   const { seen: _s, epoch: _e, ...rest } = s;
   return {
-    ...rest, me: "", hearts: s.hearts.slice(0, 100), feed: s.feed.slice(0, 80),
+    ...rest, me: "", hearts: all ? s.hearts : s.hearts.slice(0, 100), feed: all ? s.feed : s.feed.slice(0, 80),
     accounts: s.accounts?.map(({ email: _m, ...a }) => a),
   };
 }
