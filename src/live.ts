@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { claim, merge } from "./merge";
 import { notify, ntfy, previewOn } from "./notify";
-import { asksFor, chatOf, load, msgText, news, player, unreadChat, unseenQuests, type State } from "./store";
+import { asksFor, chatFor, load, msgText, news, player, unreadChat, unseenQuests, type State } from "./store";
 import { feedText } from "./feed";
 import { connect, newPairKey, savedPair, savePair, type Link, type LinkStatus } from "./sync";
 import { fmt, type Text } from "./text";
@@ -65,7 +65,7 @@ function notesFor(s: State, me: string, t: Text): Note[] {
     const g = h.id.split("~")[0], x = heartGroups.get(g);
     heartGroups.set(g, { n: (x?.n ?? 0) + 1, from: h.from, text: h.text });
   }
-  const mine = chatOf(s).filter((m) => m.from === me);
+  const mine = chatFor(s, me).filter((m) => m.from === me);
   const all: Note[] = [
     ...asksFor(s, me).map((a) => ({
       id: `a${a.id}`, body: a.text, hide: "nPrivAsk" as const, who: a.from,

@@ -59,7 +59,10 @@ export type Ask = {
 export type SheetLink = { url: string; token: string };
 export type FeedItem = { id: string; at: number; by: string; emoji: string; text: string };
 /** One chat message. sticker = a sticker id (see STICKERS) instead of text. reply = id of the message it answers. re = person id -> emoji. */
-export type Msg = { id: string; at: number; from: string; text: string; sticker?: string; reply?: string; re?: Record<string, string> };
+export type Msg = {
+  id: string; at: number; from: string; text: string; sticker?: string; reply?: string; re?: Record<string, string>;
+  hide?: Record<string, number>; // person id -> when they deleted it for themselves only (the other one still sees it)
+};
 
 export type Config = { players: Player[]; cards: CardType[]; quests: Quest[]; rules: string[] };
 export type State = Config & {
@@ -72,6 +75,7 @@ export type State = Config & {
   sheet?: SheetLink;             // the couple's own Google Sheet that keeps a copy of everything (see sheet.ts)
   chat?: Msg[];                  // oldest first
   chatSeen?: Record<string, number>; // player id -> time of the newest message they have seen
+  chatCut?: Record<string, number>;  // player id -> they cleared their chat: messages up to this time are gone for them only
   push?: Record<string, string>; // player id -> their secret ntfy topic for closed-app alerts (see notify.ts)
 };
 
@@ -566,10 +570,16 @@ export const CHAT_MAX = 300, MSG_MAX = 1000;
 export const chatOf = (s: State) => s.chat ?? [];
 export const msgText = (m: Msg) => (m.sticker ? STICKERS[m.sticker] ?? "🙂" : m.text);
 
+/** The chat as this person sees it: without what they deleted for themselves. */
+export const chatFor = (s: State, me: string) => {
+  const cut = s.chatCut?.[me] ?? 0;
+  return chatOf(s).filter((m) => m.at > cut && !m.hide?.[me]);
+};
+
 /** Messages from the other person that this person has not seen yet. */
 export const unreadChat = (s: State, me: string) => {
   const seen = s.chatSeen?.[me] ?? 0;
-  return chatOf(s).filter((m) => m.from !== me && m.at > seen);
+  return chatFor(s, me).filter((m) => m.from !== me && m.at > seen);
 };
 
 export function sendMsg(s: State, text: string, sticker?: string, reply?: string): State {
@@ -596,8 +606,15 @@ export function reactMsg(s: State, id: string, emoji: string): State {
   };
 }
 
-/** Empty the whole chat, on both phones. */
-export const clearChat = (s: State): State => ({ ...s, chat: [] });
+/** Delete one message for me only. The other person still sees it. */
+export const hideMsg = (s: State, id: string): State =>
+  ({ ...s, chat: chatOf(s).map((m) => (m.id === id ? { ...m, hide: { ...(m.hide ?? {}), [s.me]: Date.now() } } : m)) });
+
+/** Empty the chat for me only. The other person still sees every message. */
+export function clearChat(s: State): State {
+  const newest = chatOf(s).reduce((t, m) => Math.max(t, m.at), 0);
+  return { ...s, chatCut: { ...(s.chatCut ?? {}), [s.me]: newest } };
+}
 
 export function seeChat(s: State, me: string): State {
   const newest = chatOf(s).reduce((t, m) => Math.max(t, m.at), 0);
