@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { claim, merge } from "./merge";
 import { notify } from "./notify";
-import { asksFor, load, news, player, unseenQuests, type State } from "./store";
+import { asksFor, load, msgText, news, player, unreadChat, unseenQuests, type State } from "./store";
 import { connect, newPairKey, savedPair, savePair, type Link, type LinkStatus } from "./sync";
 import { fmt, type Text } from "./text";
 
@@ -62,6 +62,7 @@ export function useNotices(s: State | null, me: string | null, t: Text) {
       })),
       ...answers.map((a) => ({ id: `r${a.id}`, body: a.text, title: fmt(a.state === "yes" ? t.noteYes : t.noteNo, { name: name(a.to) }) })),
       ...hearts.map((h) => ({ id: `h${h.id}`, body: h.text, title: fmt(t.gainHearts, { name: name(h.from), n: 1 }) })),
+      ...unreadChat(s, me).slice(-3).map((m) => ({ id: `m${m.id}`, body: msgText(m), title: `💬 ${name(m.from)}` })),
       ...unseenQuests(s, me).map((q) => ({ id: `q${q.id}`, body: q.title, title: `${q.urgent ? "🚨 " : ""}${fmt(t.newFrom, { name: name(q.by ?? "") })}` })),
     ];
     const old = known.current?.me === me ? known.current.ids : null;

@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { LANGS, TEXT, fmt, type Lang, type Text } from "./text";
 import {
-  ackNews, asksFor, fetchConfig, fromConfig, hasLogin, load, logIn, news, player, questFromLink, receiveQuest, save, unseenQuests,
+  ackNews, asksFor, fetchConfig, unreadChat, fromConfig, hasLogin, load, logIn, news, player, questFromLink, receiveQuest, save, unseenQuests,
   type FeedItem, type Session, type State,
 } from "./store";
 import { CardsView } from "./Cards";
 import { QuestsView } from "./Quests";
 import { HeartsView } from "./Hearts";
+import { ChatView } from "./Chat";
 import { SettingsView } from "./Settings";
 import { AskSheet, GainSheet, PopView, SheetHost, SureSheet, type Pop, type Sure } from "./Sheets";
 import { useNotices, usePair, type Pair } from "./live";
@@ -17,7 +18,7 @@ import { confetti } from "./fx";
 import { Ava, Icon, inkOf, timeAgo, type IconName } from "./ui";
 import { qaState, QA_MODES, type QaMode } from "./qa/worst";
 
-export type Tab = "quests" | "cards" | "hearts" | "settings";
+export type Tab = "quests" | "cards" | "hearts" | "chat" | "settings";
 export type Ctx = {
   s: State; t: Text; lang: Lang; session: Session;
   update: (f: (s: State) => State) => void;
@@ -40,6 +41,7 @@ const TABS: { id: Tab; icon: IconName; key: keyof Text }[] = [
   { id: "quests", icon: "parcel", key: "tabQuests" },
   { id: "cards", icon: "cards", key: "tabCards" },
   { id: "hearts", icon: "heart", key: "tabHearts" },
+  { id: "chat", icon: "chat", key: "tabChat" },
   { id: "settings", icon: "settings", key: "tabSettings" },
 ];
 
@@ -221,6 +223,7 @@ export function App() {
   const me = player(view, view.me);
   const unseen = unseenQuests(view, view.me).length;
   const asks = asksFor(view, view.me), todo = unseen + asks.length;
+  const unreadMsgs = tab === "chat" ? 0 : unreadChat(view, view.me).length;
 
   // One pop-up at a time: "are you sure?", then what they opened, then news, then requests that wait for an answer.
   const opened = asks.find((a) => a.id === asking);
@@ -258,13 +261,14 @@ export function App() {
         <div className="airmail" aria-hidden="true" />
       </header>
 
-      <main>
+      <main className={tab === "chat" ? "chat-on" : undefined}>
         {help && <div className="panel help pop">{t.helpBody.split("\n").map((l) => <p key={l}>{l}</p>)}</div>}
         {!saveOk && <p className="panel warn" role="alert">{t.saveError}</p>}
         <div key={tab} className="view">
           {tab === "quests" && <QuestsView ctx={ctx} />}
           {tab === "cards" && <CardsView ctx={ctx} />}
           {tab === "hearts" && <HeartsView ctx={ctx} />}
+          {tab === "chat" && <ChatView ctx={ctx} />}
           {tab === "settings" && <SettingsView ctx={ctx} />}
         </div>
       </main>
@@ -276,6 +280,7 @@ export function App() {
             <Icon name={x.icon} size={22} />
             <span>{t[x.key] as string}</span>
             {x.id === "quests" && todo > 0 && <span className="badge" aria-label={fmt(t.todoCount, { n: todo })}>{todo}</span>}
+            {x.id === "chat" && unreadMsgs > 0 && <span className="badge" aria-label={fmt(t.chatUnread, { n: unreadMsgs })}>{unreadMsgs > 99 ? "99+" : unreadMsgs}</span>}
             {x.id === "settings" && weakAdmin && <span className="badge dot" role="img" aria-label={t.adminWarn} />}
           </button>
         ))}

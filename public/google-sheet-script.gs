@@ -102,4 +102,10 @@ function tables(s) {
 
   table("quests", ["title", "who does it", "who gives", "repeat", "status"],
     (s.quests || []).map(function (q) { return [(q.emoji || "") + " " + q.title, who(q.doer), who(q.giver), q.repeat, q.status || ""]; }));
+
+  table("chat", ["when", "from", "message", "reactions"],
+    (s.chat || []).map(function (m) {
+      var re = Object.keys(m.re || {}).map(function (k) { return who(k) + " " + m.re[k]; }).join(", ");
+      return [when(m.at), who(m.from), m.sticker ? "[sticker: " + m.sticker + "]" : m.text, re];
+    }));
 }

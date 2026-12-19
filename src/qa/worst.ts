@@ -42,6 +42,15 @@ function demo(): State {
     { id: "k2", at: now - 2 * H, kind: "stamps", from: "a", to: "b", ref: "good", n: 1, text: "Washed the dishes", state: "wait" },
   ];
   s.feed = [{ id: "f1", at: now - H, by: "b", emoji: "📜", text: "quest-new|Cook breakfast" }];
+  s.chat = [
+    { id: "m1", at: now - 3 * H, from: "b", text: "Good morning ☀️" },
+    { id: "m2", at: now - 3 * H + 30_000, from: "a", text: "Morning! Coffee?", re: { b: "❤️" } },
+    { id: "m3", at: now - 3 * H + 60_000, from: "b", text: "", sticker: "morning" },
+    { id: "m4", at: now - 20 * 60_000, from: "a", text: "Dinner at 7?", reply: "m3" },
+    { id: "m5", at: now - 19 * 60_000, from: "a", text: "🥰" },
+    { id: "m6", at: now - 60_000, from: "b", text: "Yes!! See you", re: { a: "😂" } },
+  ];
+  s.chatSeen = { a: now - 2 * 60_000, b: now - 60_000 };
   return s;
 }
 
@@ -96,6 +105,12 @@ function worst(): State {
     { id: "c2", at: now - 9 * H, owner: "a", from: "b", text: "Massage", used: now - 2 * H },
   ];
   s.hearts = Array.from({ length: 30 }, (_, i) => ({ id: `h${i}`, at: now - i * H, from: i % 2 ? "a" : "b", to: i % 2 ? "b" : "a", text: i === 0 ? long : "" }));
+  s.chat = Array.from({ length: 60 }, (_, i) => ({
+    id: `m${i}`, at: now - (60 - i) * 7 * 60_000, from: i % 3 ? "a" : "b",
+    text: i % 9 === 0 ? (long + " ").repeat(6) : i % 7 === 0 ? "Supercalifragilisticexpialidociouswithoutanyspacesatallforlayout" : `ข้อความที่ ${i + 1}`,
+    sticker: i % 11 === 5 ? "us" : undefined, reply: i % 8 === 4 ? `m${i - 3}` : i === 10 ? "gone" : undefined,
+    re: i % 5 === 0 ? { a: "❤️", b: "😮" } : undefined,
+  }));
   s.feed = Array.from({ length: 45 }, (_, i) => ({ id: `f${i}`, at: now - i * H, by: i % 2 ? "a" : "b", emoji: "📜", text: `quest-new|${i === 0 ? long : `Quest ${i}`}` }));
   return s;
 }

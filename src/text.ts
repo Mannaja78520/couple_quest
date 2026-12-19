@@ -18,6 +18,7 @@ const th = {
     "ตั้งค่า: ภาษา ออกจากระบบ บัญชี บัตร กติกา และสำรองข้อมูล แอดมินเริ่มต้นคือ admin / admin123 ควรเปลี่ยน",
     "สองเครื่องเห็นกันได้เมื่อเชื่อมแล้ว: ตั้งค่า > เชื่อมสองเครื่อง ส่งลิงก์ให้แฟนเปิดครั้งเดียว เปิดแจ้งเตือนได้ที่ตั้งค่า ล็อกอินกันแค่คนใช้เครื่องร่วมกัน",
     "ค่าเริ่มต้นอยู่ในไฟล์ public/data/couple.json แก้บน GitHub ได้เลย ไม่ต้อง compile",
+    "แชท: พิมพ์แล้วกด Enter หรือปุ่มส่ง ปุ่มหน้ายิ้มคือสติ๊กเกอร์ แตะข้อความเพื่อกดอีโมจิ ตอบกลับ คัดลอก หรือลบข้อความของตัวเอง แตะสองครั้งส่ง ❤️ ปุ่ม 'ลบแชททั้งหมด' ลบทุกข้อความของทั้งสองคน",
   ].join("\n"),
   hello: "สวัสดี {name}", todayQuests: "เควสวันนี้", myCards: "บัตรของเรา", feed: "ความเคลื่อนไหว",
   feedEmpty: "ยังไม่มีอะไรเกิดขึ้น ลองปั๊มแสตมป์หรือส่งใจดู",
@@ -82,6 +83,11 @@ const th = {
   noteOn: "เปิดแจ้งเตือน", noteOff: "ปิดแจ้งเตือน", noteIsOn: "เปิดอยู่", noteBlocked: "เบราว์เซอร์บล็อกอยู่ เปิดได้ที่รูปแม่กุญแจข้างที่อยู่เว็บ",
   noteNone: "เบราว์เซอร์นี้ไม่รองรับ ถ้าเป็น iPhone ให้เพิ่มเว็บไปหน้าจอโฮมก่อน", fAskGive: "{by} ให้แสตมป์{card} +{n} รอรับ", fAskStamps: "{by} ขอแสตมป์{card} +{n}", fAskRedeem: "{by} ขอแลก {reward}",
   fAskCoupon: "{by} ขอใช้คูปอง {text}", fAskNo: "{by} ยังไม่ยืนยัน: {text}",
+  tabChat: "แชท", chatEmpty: "ยังไม่มีข้อความ ทักทาย {name} ก่อนเลย", chatTip: "แตะข้อความเพื่อกดอีโมจิ ตอบกลับ คัดลอก หรือลบ แตะสองครั้งเพื่อส่ง ❤️",
+  chatPh: "พิมพ์ข้อความ…", chatSend: "ส่ง", chatStickers: "สติ๊กเกอร์", chatReply: "ตอบกลับ", chatReplyTo: "ตอบกลับ {name}:", chatCopy: "คัดลอก",
+  chatCopied: "คัดลอกข้อความแล้ว", chatCopyBad: "คัดลอกไม่ได้", chatUnsend: "ลบข้อความ", chatClear: "ลบแชททั้งหมด", chatClearSure: "ลบแชททั้งหมดไหม?",
+  chatClearBody: "ข้อความทุกอันจะหายจากทั้งสองเครื่อง ย้อนกลับไม่ได้", chatCleared: "ลบแชทแล้ว", chatSeen: "เห็นแล้ว", chatGone: "ข้อความถูกลบแล้ว",
+  chatActions: "ตัวเลือกข้อความ", chatReactWith: "ส่ง {e}", chatUnread: "{n} ข้อความใหม่",
 };
 
 type T = typeof th;
@@ -101,6 +107,7 @@ const en: T = {
     "Settings: language, log out, accounts, cards, rules and backup. The first admin is admin / admin123; change it.",
     "Two phones see each other after you connect them: Settings > Connect two phones, then your partner opens the link once. Notifications are in Settings too. Log-in only separates people sharing a phone.",
     "Defaults live in public/data/couple.json. Edit it on GitHub; no compiling needed.",
+    "Chat: type and press Enter or the send button. The smiley opens stickers. Tap a message to react, reply, copy or delete your own. Double tap sends ❤️. 'Delete all chat' removes every message for both of you.",
   ].join("\n"),
   hello: "Hi {name}", todayQuests: "Today's quests", myCards: "Our cards", feed: "Activity",
   feedEmpty: "Nothing yet. Try a stamp or send a heart.",
@@ -165,6 +172,11 @@ const en: T = {
   noteOn: "Turn on notifications", noteOff: "Turn off notifications", noteIsOn: "On", noteBlocked: "Blocked by the browser. Allow it from the lock icon next to the address.",
   noteNone: "Not supported here. On iPhone, add the site to the home screen first.", fAskGive: "{by} offered +{n} on {card}", fAskStamps: "{by} asked for +{n} on {card}", fAskRedeem: "{by} asked for {reward}",
   fAskCoupon: "{by} asked to use {text}", fAskNo: "{by} said not yet: {text}",
+  tabChat: "Chat", chatEmpty: "No messages yet. Say hi to {name}!", chatTip: "Tap a message to react, reply, copy or delete it. Double tap to send ❤️",
+  chatPh: "Message…", chatSend: "Send", chatStickers: "Stickers", chatReply: "Reply", chatReplyTo: "Replying to {name}:", chatCopy: "Copy",
+  chatCopied: "Message copied", chatCopyBad: "Could not copy", chatUnsend: "Delete", chatClear: "Delete all chat", chatClearSure: "Delete the whole chat?",
+  chatClearBody: "Every message goes away on both phones. This can't be undone.", chatCleared: "Chat deleted", chatSeen: "Seen", chatGone: "Message deleted",
+  chatActions: "Message options", chatReactWith: "React {e}", chatUnread: "{n} new messages",
 };
 
 const zh: T = {
@@ -182,6 +194,7 @@ const zh: T = {
     "设置：语言、退出登录、账号、卡片、规则和备份。默认管理员是 admin / admin123，请修改。",
     "两台手机连接后才会同步:设置 > 连接两台手机,对方打开链接一次即可。通知也在设置里。登录只用于区分共用手机的人。",
     "默认值在 public/data/couple.json，可直接在 GitHub 上修改，无需编译。",
+    "聊天：输入后按 Enter 或发送按钮。笑脸按钮是贴纸。点一下消息可以回应表情、回复、复制或删除自己的消息，点两下发送 ❤️。“删除全部聊天”会删除两个人的所有消息。",
   ].join("\n"),
   hello: "你好 {name}", todayQuests: "今日任务", myCards: "我们的卡", feed: "动态",
   feedEmpty: "还没有动态。试试盖章或发送爱心。",
@@ -246,6 +259,11 @@ const zh: T = {
   noteOn: "开启通知", noteOff: "关闭通知", noteIsOn: "已开启", noteBlocked: "被浏览器阻止。请点地址栏旁的锁图标允许。",
   noteNone: "此浏览器不支持。iPhone 请先添加到主屏幕。", fAskGive: "{by} 想给{card} +{n}", fAskStamps: "{by} 请求{card} +{n}", fAskRedeem: "{by} 想兑换 {reward}",
   fAskCoupon: "{by} 想用 {text}", fAskNo: "{by} 说还不行:{text}",
+  tabChat: "聊天", chatEmpty: "还没有消息，先跟{name}打个招呼吧！", chatTip: "点一下消息可以回应表情、回复、复制或删除。点两下发送 ❤️",
+  chatPh: "输入消息…", chatSend: "发送", chatStickers: "贴纸", chatReply: "回复", chatReplyTo: "回复{name}：", chatCopy: "复制",
+  chatCopied: "已复制消息", chatCopyBad: "无法复制", chatUnsend: "删除", chatClear: "删除全部聊天", chatClearSure: "删除全部聊天吗？",
+  chatClearBody: "所有消息会从两部手机上消失，无法恢复。", chatCleared: "聊天已删除", chatSeen: "已读", chatGone: "消息已删除",
+  chatActions: "消息选项", chatReactWith: "回应 {e}", chatUnread: "{n} 条新消息",
 };
 
 const ja: T = {
@@ -263,6 +281,7 @@ const ja: T = {
     "設定：言語、ログアウト、アカウント、カード、ルール、バックアップ。最初の管理者は admin / admin123 なので変えてください。",
     "2台は、設定 > 2台をつなぐ でリンクを送り、相手が一度開くと同期します。通知も設定にあります。ログインは同じ端末を使う人を分けるだけです。",
     "初期値は public/data/couple.json にあります。GitHub で直接編集でき、コンパイル不要です。",
+    "チャット：入力して Enter か送信ボタン。笑顔ボタンはスタンプ。メッセージをタップでリアクション・返信・コピー・自分のメッセージの削除。ダブルタップで ❤️。「チャットを全部削除」は二人の全メッセージを消します。",
   ].join("\n"),
   hello: "こんにちは {name}", todayQuests: "今日のクエスト", myCards: "ふたりのカード", feed: "できごと",
   feedEmpty: "まだ何もありません。スタンプやハートを送ってみましょう。",
@@ -327,6 +346,11 @@ const ja: T = {
   noteOn: "通知をオン", noteOff: "通知をオフ", noteIsOn: "オン", noteBlocked: "ブラウザでブロック中です。アドレス横の鍵アイコンから許可してください。",
   noteNone: "このブラウザは非対応です。iPhone は先にホーム画面に追加してください。", fAskGive: "{by} が{card}に +{n} を贈りました(確認待ち)", fAskStamps: "{by} が{card} +{n} をお願いしました", fAskRedeem: "{by} が {reward} をお願いしました",
   fAskCoupon: "{by} が {text} を使いたいそうです", fAskNo: "{by} は「まだ」: {text}",
+  tabChat: "チャット", chatEmpty: "まだメッセージがありません。{name}にあいさつしよう！", chatTip: "メッセージをタップでリアクション・返信・コピー・削除。ダブルタップで ❤️",
+  chatPh: "メッセージを入力…", chatSend: "送信", chatStickers: "スタンプ", chatReply: "返信", chatReplyTo: "{name}に返信:", chatCopy: "コピー",
+  chatCopied: "コピーしました", chatCopyBad: "コピーできません", chatUnsend: "削除", chatClear: "チャットを全部削除", chatClearSure: "チャットを全部削除しますか？",
+  chatClearBody: "すべてのメッセージが両方のスマホから消えます。元に戻せません。", chatCleared: "チャットを削除しました", chatSeen: "既読", chatGone: "削除されたメッセージ",
+  chatActions: "メッセージのメニュー", chatReactWith: "{e} でリアクション", chatUnread: "新着メッセージ {n} 件",
 };
 
 export type Text = T;

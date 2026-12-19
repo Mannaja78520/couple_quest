@@ -1,7 +1,7 @@
 // Puts the data of two phones (or two tabs) together.
 // The state is cut into small records. Each record carries the time of its last change (State.rev).
 // Newer record wins. A record with a time but no value was deleted. Hearts and history are only added.
-import { packAll, type Account, type Ask, type CardType, type Coupon, type Heart, type Player, type Quest, type Stamp, type State } from "./store";
+import { packAll, type Account, type Ask, type CardType, type Coupon, type Heart, type Msg, type Player, type Quest, type Stamp, type State } from "./store";
 
 type Records = Map<string, unknown>;
 
@@ -19,6 +19,12 @@ function flatten(s: State): Records {
   for (const { email: _private, ...a } of s.accounts ?? []) m.set(`acc:${a.id}`, a); // email stays on this phone
   for (const c of s.cards) m.set(`card:${c.id}`, c);
   for (const p of s.players) m.set(`pl:${p.id}`, p);
+  // Chat: each reaction is its own record, so two people reacting at once both count.
+  for (const { re, ...msg } of s.chat ?? []) {
+    m.set(`msg:${msg.id}`, msg);
+    for (const [who, e] of Object.entries(re ?? {})) m.set(`mre:${msg.id}:${who}`, e);
+  }
+  for (const [who, at] of Object.entries(s.chatSeen ?? {})) m.set(`cs:${who}`, at);
   m.set("rules", s.rules);
   if (s.sheet) m.set("sheet", s.sheet);
   return m;
@@ -111,6 +117,12 @@ function rebuild(mine: State, m: Records): State {
   const sheets = packAll(cards, stamps.map(({ cardId, ...st }) => ({ id: "", cardId, stamps: [st] })));
   const email = new Map((mine.accounts ?? []).map((x) => [x.id, x.email]));
   const newest = (x: { at: number }, y: { at: number }) => y.at - x.at;
+  const re = new Map<string, Record<string, string>>();
+  for (const [k, e] of pick<string>("mre:")) {
+    const i = k.lastIndexOf(":"), id = k.slice(0, i);
+    re.set(id, { ...re.get(id), [k.slice(i + 1)]: e });
+  }
+  const chat = [...pick<Msg>("msg:").values()].sort((x, y) => x.at - y.at).map((x) => ({ ...x, re: re.get(x.id) }));
   return {
     ...mine, quests, cards, sheets,
     players: order<Player>(mine.players, pick<Player>("pl:")),
@@ -119,6 +131,7 @@ function rebuild(mine: State, m: Records): State {
     coupons: [...pick<Coupon>("cp:").values()].sort(newest),
     asks: [...pick<Ask>("ask:").values()].sort(newest),
     accounts: order<Account>(mine.accounts ?? [], pick<Account>("acc:")).map((x) => ({ ...x, email: email.get(x.id) })),
+    chat, chatSeen: Object.fromEntries(pick<number>("cs:")),
   };
 }
 

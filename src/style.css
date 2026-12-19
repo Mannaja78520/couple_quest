@@ -468,6 +468,73 @@ details.panel.fold > textarea { margin-top: 12px; }
   button.small { min-height: 40px; }
   .login .lang-mini, .top-actions select { font-size: 16px; min-height: 40px; }
 }
+/* ---------- chat ---------- */
+main.chat-on { padding-bottom: calc(150px + env(safe-area-inset-bottom, 0px)); }
+.chat { display: flex; flex-direction: column; gap: 8px; }
+.chat-head { display: flex; align-items: center; gap: 8px; }
+.chat-head h2 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.danger-text { color: var(--err) !important; flex: none; }
+.chat-empty-emoji { font-size: 40px; line-height: 1; }
+.msgs { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.msg { display: flex; flex-direction: column; }
+.msg.tail { margin-bottom: 8px; }
+.msg.has-re { margin-bottom: 14px; }
+.msg-time { align-self: center; margin: 12px 0 6px; }
+.msg-row { display: flex; align-items: flex-end; gap: 6px; max-width: 100%; }
+.msg.mine .msg-row { justify-content: flex-end; }
+.msg-ava { width: 28px; flex: none; }
+.msg-col { position: relative; display: flex; flex-direction: column; max-width: min(78%, 480px); min-width: 0; }
+.msg.mine .msg-col { align-items: flex-end; }
+.bubble {
+  min-height: 0; padding: 8px 14px; border-radius: 20px; text-align: left; white-space: pre-wrap; overflow-wrap: anywhere;
+  -webkit-user-select: text; user-select: text; font-size: 15px; line-height: 1.4; max-width: 100%;
+  background: var(--surface); border: 1px solid var(--line); color: var(--ink);
+}
+.msg.theirs:not(.tail) .bubble { border-bottom-left-radius: 6px; }
+.msg.mine .bubble { background: var(--ink-a); border-color: transparent; color: var(--on-ink); }
+.msg.mine .bubble.ink-b { background: var(--ink-b); }
+.msg.mine:not(.tail) .bubble { border-bottom-right-radius: 6px; }
+.bubble.big, .msg.mine .bubble.big { background: transparent; border-color: transparent; font-size: 40px; line-height: 1.15; padding: 2px 4px; color: inherit; }
+.bubble.sticker { font-size: 52px; white-space: nowrap; filter: drop-shadow(0 2px 0 var(--surface)) drop-shadow(0 0 2px var(--line)); }
+@media (hover: hover) and (pointer: fine) {
+  .bubble:hover:not(:disabled), .msg.mine .bubble:hover:not(:disabled) { border-color: var(--ink); }
+  .bubble.big:hover:not(:disabled) { border-color: transparent; }
+}
+.msg-quote {
+  max-width: 100%; padding: 4px 10px; margin-bottom: -6px; padding-bottom: 10px; border-radius: 14px; background: var(--soft); color: var(--muted);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.re-pill {
+  position: absolute; bottom: -14px; right: 8px; display: flex; gap: 1px; padding: 0 5px; border-radius: 12px; font-size: 14px; line-height: 22px;
+  background: var(--surface); border: 1px solid var(--line); animation: pop 200ms var(--ease-out) both;
+}
+.msg.mine .re-pill { right: auto; left: 8px; }
+.msg-seen { align-self: flex-end; margin-top: -4px; }
+.msg-menu { display: flex; flex-direction: column; gap: 6px; margin: 6px 0 10px; }
+.msg.mine .msg-menu { align-items: flex-end; }
+.msg.theirs .msg-menu { padding-left: 34px; }
+.re-row { display: flex; gap: 2px; padding: 2px 4px; border-radius: 24px; background: var(--surface); border: 1px solid var(--line); max-width: 100%; }
+.re-row button { min-width: 40px; min-height: 40px; padding: 0; font-size: 22px; border-color: transparent; background: transparent; border-radius: 50%; }
+.re-row button.on { background: var(--soft); }
+.msg-acts { display: flex; flex-wrap: wrap; gap: 6px; }
+.msg-acts button { display: inline-flex; align-items: center; gap: 4px; }
+.composer {
+  position: fixed; left: 0; right: 0; bottom: calc(61px + env(safe-area-inset-bottom, 0px)); z-index: 19;
+  background: var(--paper); border-top: 1px solid var(--line); padding: 8px 12px;
+}
+.composer > * { max-width: 696px; margin-left: auto; margin-right: auto; }
+.compose-row { display: flex; align-items: flex-end; gap: 6px; }
+.compose-row textarea { resize: none; min-height: 44px; max-height: 132px; border-radius: 22px; padding: 10px 16px; line-height: 1.4; display: block; }
+.compose-row > button { flex: none; min-width: 44px; padding: 0; border-radius: 50%; }
+.compose-row > button.on { color: var(--ink); background: var(--soft); }
+.compose-row .send { width: 44px; }
+.reply-bar { display: flex; align-items: center; gap: 8px; padding: 0 0 6px 8px; color: var(--muted); }
+.reply-bar .grow { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.reply-bar strong { color: var(--ink); font-weight: 600; }
+.sticker-tray { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 4px; padding-bottom: 8px; max-height: 40vh; overflow-y: auto; }
+.sticker-tray button { min-height: 60px; padding: 4px; font-size: 26px; white-space: nowrap; letter-spacing: -2px; border-color: transparent; background: transparent; }
+@media (hover: hover) and (pointer: fine) { .sticker-tray button:hover:not(:disabled) { background: var(--soft); border-color: transparent; } }
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 1ms !important; animation-delay: 0ms !important; transition-duration: 1ms !important; }
   .view, .pop, .quest.fresh, .news { animation: fade 160ms ease-out both !important; }

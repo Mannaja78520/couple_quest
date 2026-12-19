@@ -58,6 +58,8 @@ export type Ask = {
 /** url = the Apps Script web app. token = a secret the script learns on first use, so the url alone is not enough. */
 export type SheetLink = { url: string; token: string };
 export type FeedItem = { id: string; at: number; by: string; emoji: string; text: string };
+/** One chat message. sticker = a sticker id (see STICKERS) instead of text. reply = id of the message it answers. re = person id -> emoji. */
+export type Msg = { id: string; at: number; from: string; text: string; sticker?: string; reply?: string; re?: Record<string, string> };
 
 export type Config = { players: Player[]; cards: CardType[]; quests: Quest[]; rules: string[] };
 export type State = Config & {
@@ -68,6 +70,8 @@ export type State = Config & {
   rev?: Record<string, number>;  // record key -> time of its last change (see merge.ts)
   epoch?: string;                // new after a reset or an import, so other tabs do not mix old data back in
   sheet?: SheetLink;             // the couple's own Google Sheet that keeps a copy of everything (see sheet.ts)
+  chat?: Msg[];                  // oldest first
+  chatSeen?: Record<string, number>; // player id -> time of the newest message they have seen
 };
 
 const KEY = "couple-quest-v1";
@@ -547,3 +551,54 @@ export function setEmail(s: State, id: string, email: string): State {
 /** True when this person (or the admin) has a password set. */
 export const hasLogin = (s: State, id: string) => (s.accounts ?? []).some((a) => a.id === id && a.hash !== "");
 export const emailOf = (s: State, id: string) => (s.accounts ?? []).find((a) => a.id === id)?.email;
+
+/* ---------- chat ---------- */
+
+/** Stickers are big emoji, so nothing has to be downloaded. The id is kept, so the picture can change later. */
+export const STICKERS: Record<string, string> = {
+  shy: "🥺👉👈", love: "🫶", kiss: "😘💕", hug: "🤗", miss: "🥹💭", sleep: "😴💤", hungry: "🍜❓", yay: "🎉",
+  flower: "💐", angry: "😤", hide: "🙈", morning: "☀️☕", night: "🌙✨", sorry: "🙏🥺", proud: "👏✨", us: "🐱💗🐶",
+};
+export const REACTIONS = ["❤️", "😂", "😮", "😢", "😡", "👍"];
+export const CHAT_MAX = 300, MSG_MAX = 1000;
+
+export const chatOf = (s: State) => s.chat ?? [];
+export const msgText = (m: Msg) => (m.sticker ? STICKERS[m.sticker] ?? "🙂" : m.text);
+
+/** Messages from the other person that this person has not seen yet. */
+export const unreadChat = (s: State, me: string) => {
+  const seen = s.chatSeen?.[me] ?? 0;
+  return chatOf(s).filter((m) => m.from !== me && m.at > seen);
+};
+
+export function sendMsg(s: State, text: string, sticker?: string, reply?: string): State {
+  const body = text.trim().slice(0, MSG_MAX);
+  if (!body && !sticker) return s;
+  const last = chatOf(s).reduce((t, m) => Math.max(t, m.at), 0);
+  const m: Msg = { id: uid(), at: Math.max(Date.now(), last + 1), from: s.me, text: sticker ? "" : body, sticker, reply };
+  return { ...s, chat: [...chatOf(s), m].slice(-CHAT_MAX), chatSeen: { ...(s.chatSeen ?? {}), [s.me]: m.at } };
+}
+
+/** Take back one of my own messages. It goes away on both phones. */
+export const unsendMsg = (s: State, id: string): State =>
+  ({ ...s, chat: chatOf(s).filter((m) => !(m.id === id && m.from === s.me)) });
+
+/** Tap the same emoji again to take it off. */
+export function reactMsg(s: State, id: string, emoji: string): State {
+  return {
+    ...s, chat: chatOf(s).map((m) => {
+      if (m.id !== id) return m;
+      const re = { ...(m.re ?? {}) };
+      if (re[s.me] === emoji) delete re[s.me]; else re[s.me] = emoji;
+      return { ...m, re };
+    }),
+  };
+}
+
+/** Empty the whole chat, on both phones. */
+export const clearChat = (s: State): State => ({ ...s, chat: [] });
+
+export function seeChat(s: State, me: string): State {
+  const newest = chatOf(s).reduce((t, m) => Math.max(t, m.at), 0);
+  return newest > (s.chatSeen?.[me] ?? 0) ? { ...s, chatSeen: { ...(s.chatSeen ?? {}), [me]: newest } } : s;
+}
