@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
+import { Fragment, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import type { Ctx } from "./App";
 import { Ava, Icon, clock, dayLabel, inkOf, sameDay, timeAgo } from "./ui";
 import { fmt } from "./text";
@@ -6,7 +6,9 @@ import {
   MSG_MAX, REACTIONS, STICKERS, chatFor, clearChat, hideMsg, msgText, player, reactMsg, seeChat, sendMsg, unreadChat, unsendMsg, type Msg,
 } from "./store";
 
-const GAP = 10 * 60_000; // messages closer than this sit together and share one time
+const GAP = 10 * 60_000;   // messages closer than this sit together as one group
+const BREAK = 60 * 60_000; // after an hour of quiet, a time label like Instagram's
+const SWIPE = 72;          // how far the list slides left to show every message's time
 /** Up to 3 emoji and nothing else: shown big, like a sticker. */
 const bigEmoji = (t: string) => {
   const x = t.replace(/\s/g, "");
@@ -76,7 +78,34 @@ export function ChatView({ ctx }: { ctx: Ctx }) {
     // Enter sends, Shift+Enter makes a new line. Not while an IME (Thai/Chinese/Japanese) is still choosing.
     if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(); }
   };
+  // Slide the list left (finger or mouse) to see the time of every message, like Instagram. Up and down still scrolls.
+  const msgs = useRef<HTMLOListElement>(null);
+  const drag = useRef({ x: 0, y: 0, on: false, side: false, moved: false });
+  const slide = (dx: number, ease = false) => {
+    const el = msgs.current;
+    if (!el) return;
+    el.style.transition = ease ? "transform 220ms var(--ease-out)" : "none";
+    el.style.transform = dx ? `translateX(${dx}px)` : "";
+  };
+  const swipe = {
+    onPointerDown: (e: PointerEvent<HTMLDivElement>) => { drag.current = { x: e.clientX, y: e.clientY, on: true, side: false, moved: false }; },
+    onPointerMove: (e: PointerEvent<HTMLDivElement>) => {
+      const d = drag.current;
+      if (!d.on) return;
+      const dx = e.clientX - d.x, dy = e.clientY - d.y;
+      if (!d.side) {
+        if (Math.abs(dy) > 10) { d.on = false; return; }        // a scroll, not a slide
+        if (Math.abs(dx) < 10 || dx > 0) return;
+        d.side = true;
+      }
+      d.moved = true;
+      slide(Math.max(-SWIPE, Math.min(0, dx)));
+    },
+    onPointerUp: () => { if (drag.current.side) slide(0, true); drag.current.on = false; },
+    onPointerCancel: () => { slide(0, true); drag.current.on = false; },
+  };
   const tap = (m: Msg) => {
+    if (drag.current.moved) { drag.current.moved = false; return; } // the end of a slide is not a tap
     const now = Date.now(), twice = lastTap.current.id === m.id && now - lastTap.current.at < 320;
     lastTap.current = { id: m.id, at: twice ? 0 : now };
     if (twice) { // double tap = ❤️, like Instagram
@@ -107,7 +136,7 @@ export function ChatView({ ctx }: { ctx: Ctx }) {
         )}
       </div>
 
-      <div className="msgs-scroll" ref={list}>
+      <div className="msgs-scroll" ref={list} {...swipe}>
       {chat.length === 0 ? (
         <div className="panel state muted chat-empty">
           <p className="chat-empty-emoji" aria-hidden="true">💬</p>
@@ -115,10 +144,11 @@ export function ChatView({ ctx }: { ctx: Ctx }) {
           <p className="small">{t.chatTip}</p>
         </div>
       ) : (
-        <ol className="msgs">
+        <ol className="msgs" ref={msgs}>
           {chat.map((m, i) => {
             const mine = m.from === s.me, prev = chat[i - 1], next = chat[i + 1];
             const newDay = !prev || !sameDay(prev.at, m.at);
+            const gap = newDay || m.at - prev.at > BREAK;
             const tail = !next || next.from !== m.from || next.at - m.at > GAP || !sameDay(next.at, m.at);
             const seen = m === lastMine && theirSeen >= m.at;
             const quoted = m.reply ? byId.get(m.reply) : undefined;
@@ -126,7 +156,7 @@ export function ChatView({ ctx }: { ctx: Ctx }) {
             const re = Object.entries(m.re ?? {});
             return (
               <Fragment key={m.id}>
-              {newDay && <li className="day-sep"><span>{dayLabel(m.at, lang, t.chatToday, t.chatYesterday)}</span></li>}
+              {gap && <li className={`day-sep${newDay ? " sticky" : ""}`}><span>{dayLabel(m.at, lang, t.chatToday, t.chatYesterday)} {clock(m.at, lang)}</span></li>}
               <li className={`msg ${mine ? "mine" : "theirs"} ${tail ? "tail" : ""} ${re.length ? "has-re" : ""}`}>
                 <div className="msg-row">
                   {!mine && <span className="msg-ava">{tail && <Ava p={player(s, m.from)} ink={inkOf(s, m.from)} size="sm" />}</span>}
@@ -188,11 +218,9 @@ export function ChatView({ ctx }: { ctx: Ctx }) {
                     </div>
                   </div>
                 )}
-                {(tail || seen || open === m.id) && (
-                  <p className="msg-clock muted">
-                    <time dateTime={new Date(m.at).toISOString()} title={timeAgo(m.at, lang)}>{clock(m.at, lang)}</time>
-                    {seen && ` · ${t.chatSeen}`}
-                  </p>
+                <time className="msg-at muted" dateTime={new Date(m.at).toISOString()} title={timeAgo(m.at, lang)}>{clock(m.at, lang)}</time>
+                {(seen || open === m.id) && (
+                  <p className="msg-clock muted">{open === m.id ? `${clock(m.at, lang)}${seen ? ` · ${t.chatSeen}` : ""}` : t.chatSeen}</p>
                 )}
               </li>
               </Fragment>
