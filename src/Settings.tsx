@@ -8,7 +8,7 @@ import { Ava, Icon, inkOf, timeAgo } from "./ui";
 import { fmt, LANGS, type Lang } from "./text";
 import { newSheetLink, SCRIPT_URL } from "./sheet";
 import { PairPanel } from "./Share";
-import { canNotify, newTopic, notifyBlocked, notifyOn, ntfy, previewOn, setNotify, setPreview, topicLink } from "./notify";
+import { canNotify, newTopic, notifyBlocked, notifyOn, ntfy, previewOn, PUSH_ON, setNotify, setPreview, topicLink } from "./notify";
 
 export function SettingsView({ ctx }: { ctx: Ctx }) {
   const { s, t, session, lang } = ctx;
@@ -40,7 +40,7 @@ export function SettingsView({ ctx }: { ctx: Ctx }) {
         <PairPanel ctx={ctx} />
       </section>
       <NotePanel ctx={ctx} />
-      <PushPanel ctx={ctx} />
+      {PUSH_ON && <PushPanel ctx={ctx} />}
       <SheetPanel ctx={ctx} />
 
       <section className="panel form">
