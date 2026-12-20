@@ -2,6 +2,9 @@
 // They work while the app is open or in the background. A closed app needs a push server, which this app does not have.
 // The small status-bar icon (badge) must be white on clear, or Android shows a plain white square.
 
+/** Closed-app alerts through the ntfy app. Hidden for now (2026-12-20); set true to bring the Settings card and the sending back, and restore the ntfy line in Help (text.ts). */
+export const PUSH_ON = false;
+
 export const canNotify = () => "serviceWorker" in navigator && "Notification" in window;
 export const notifyOn = () => canNotify() && Notification.permission === "granted" && wanted();
 export const notifyBlocked = () => canNotify() && Notification.permission === "denied";
