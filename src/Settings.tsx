@@ -14,6 +14,13 @@ export function SettingsView({ ctx }: { ctx: Ctx }) {
   const { s, t, session, lang } = ctx;
   const [rules, setRules] = useState<string | null>(null); // null = not typing, show the saved rules
   const [open, setOpen] = useState<string | null>(null);
+  // Edit cards: the same "mine / partner's" switch as the Cards tab. Opens on my own cards.
+  const owners = s.players.filter((p) => s.cards.some((c) => c.owner === p.id));
+  const [pick, setPick] = useState<string | null>(null); // null = not switched yet, show mine
+  const opened = s.cards.find((c) => c.id === open); // the open card stays in view even if its owner changes
+  const whose = [opened?.owner, pick, s.me].find((id) => owners.some((p) => p.id === id)) ?? owners[0]?.id ?? s.me;
+  // A card whose owner was removed shows on every side, so it can still be edited or deleted.
+  const shown = s.cards.filter((c) => c.owner === whose || !s.players.some((p) => p.id === c.owner));
 
   return (
     <>
@@ -50,9 +57,19 @@ export function SettingsView({ ctx }: { ctx: Ctx }) {
 
       <section className="panel form">
         <h2>{t.cardsEdit}</h2>
-        {s.cards.map((c) => (
+        {owners.length > 1 && (
+          <fieldset className="seg"><legend className="sr">{t.whoseCards}</legend>
+            {owners.map((p) => (
+              <label key={p.id} className={p.id === whose ? "on" : ""}>
+                <input type="radio" name="edit-whose" checked={p.id === whose} onChange={() => { setPick(p.id); setOpen(null); }} />
+                <Ava p={p} ink={inkOf(s, p.id)} size="sm" /> {p.id === s.me ? t.mine : fmt(t.cardsOf, { name: p.name })}
+              </label>
+            ))}
+          </fieldset>
+        )}
+        {shown.map((c) => (
           <div key={c.id} className="edit-card" style={{ borderColor: c.color }}>
-            <button className="ghost wide left" aria-expanded={open === c.id} onClick={() => setOpen(open === c.id ? null : c.id)}>
+            <button className="ghost wide left" aria-expanded={open === c.id} onClick={() => { setPick(whose); setOpen(open === c.id ? null : c.id); }}>
               {c.emoji} {c.title} <span className="muted small">· {player(s, c.owner).name}</span> <span className="muted">{open === c.id ? "▲" : "▼"}</span>
             </button>
             {open === c.id && <CardEditor ctx={ctx} card={c} />}
@@ -60,7 +77,7 @@ export function SettingsView({ ctx }: { ctx: Ctx }) {
         ))}
         <button onClick={() => {
           const id = uid();
-          const owner = s.me;
+          const owner = whose;
           const giver = s.players.find((p) => p.id !== owner)?.id ?? owner;
           ctx.update((x) => upsertCard(x, { id, title: "🆕", emoji: "⭐", owner, giver, slots: 5, color: "#e64980", howToEarn: "", rewards: [] }));
           setOpen(id);
