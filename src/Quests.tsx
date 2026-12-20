@@ -158,10 +158,24 @@ function QuestForm({ ctx, initial, onDone }: { ctx: Ctx; initial: Quest; onDone:
   const set = (v: Partial<Quest>) => setQ({ ...q, ...v });
   const setRow = (k: string, r: QuestReward) => setRows(rows.map((x) => (x.k === k ? { k, r } : x)));
   const two = s.players.length <= 2;
-  const pickDoer = (id: string) => set({ doer: id, ...(two || q.giver === id ? { giver: s.players.find((p) => p.id !== id)?.id ?? id } : {}) });
+  // Stamps go on the doer's own cards only (the cards the doer collects), so each card shows once.
+  const cardsOf = (doer: string) => { const own = s.cards.filter((c) => c.owner === doer); return own.length ? own : s.cards; };
+  const cards = cardsOf(q.doer);
+  const pickDoer = (id: string) => {
+    set({ doer: id, ...(two || q.giver === id ? { giver: s.players.find((p) => p.id !== id)?.id ?? id } : {}) });
+    // Move stamp rows to the new doer's card of the same name.
+    const next = cardsOf(id);
+    setRows(rows.map((x) => {
+      const r = x.r;
+      if (r.kind !== "stamps" || next.some((c) => c.id === r.cardId)) return x;
+      const was = s.cards.find((c) => c.id === r.cardId);
+      const to = next.find((c) => was && c.title === was.title && c.emoji === was.emoji) ?? next[0];
+      return { k: x.k, r: { ...r, cardId: to?.id ?? "" } };
+    }));
+  };
 
   const add = (kind: QuestReward["kind"]) => {
-    const card = s.cards.find((c) => c.owner === q.doer) ?? s.cards[0], k = uid();
+    const card = cards[0], k = uid();
     const r: QuestReward = kind === "stamps" ? { kind, cardId: card?.id ?? "", n: 1 } : kind === "hearts" ? { kind, n: 3 } : { kind, text: "" };
     setRows([...rows, { k, r }]);
     setLast(k);
@@ -206,11 +220,12 @@ function QuestForm({ ctx, initial, onDone }: { ctx: Ctx; initial: Quest; onDone:
               <div className="reward-row" key={k}>
                 <span className="rk" aria-hidden="true">{RK_EMOJI[r.kind]}</span>
                 <div className="grow reward-in">
-                  {r.kind === "stamps" && (s.cards.length > 1
+                  {r.kind === "stamps" && (cards.length > 1
                     ? <select aria-label={t.rewardCard} value={r.cardId} onChange={(e) => setRow(k, { ...r, cardId: e.target.value })}>
-                        {s.cards.map((c) => <option key={c.id} value={c.id}>{c.emoji} {c.title}</option>)}
+                        {!cards.some((c) => c.id === r.cardId) && <option value={r.cardId} disabled>—</option>}
+                        {cards.map((c) => <option key={c.id} value={c.id}>{c.emoji} {c.title}</option>)}
                       </select>
-                    : <b>{s.cards[0]?.title ?? t.rkStamps}</b>)}
+                    : <b>{cards[0] ? `${cards[0].emoji} ${cards[0].title}` : t.rkStamps}</b>)}
                   {r.kind === "hearts" && <b>{t.rkHearts}</b>}
                   {(r.kind === "stamps" || r.kind === "hearts") && <Stepper value={r.n} label={t.count} onChange={(n) => setRow(k, { ...r, n })} />}
                   {(r.kind === "coupon" || r.kind === "gift") && (
