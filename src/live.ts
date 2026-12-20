@@ -1,7 +1,7 @@
 // Keeps this phone, the other phone and other open tabs in step, and sends device notifications.
 import { useCallback, useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { claim, merge } from "./merge";
-import { notify, ntfy, previewOn } from "./notify";
+import { notify, ntfy, previewOn, PUSH_ON } from "./notify";
 import { asksFor, chatFor, load, msgText, news, player, unreadChat, unseenQuests, type State } from "./store";
 import { feedText } from "./feed";
 import { connect, newPairKey, savedPair, savePair, type Link, type LinkStatus } from "./sync";
@@ -111,7 +111,7 @@ export function useNotices(s: State | null, me: string | null, t: Text) {
   useEffect(() => {
     if (!s || !me) return;
     const news = fresh(me, notesFor(s, me, t));
-    if (!document.hidden || s.push?.[me]) return; // with ntfy on, that app already tells them: no double alert
+    if (!document.hidden || (PUSH_ON && s.push?.[me])) return; // with ntfy on, that app already tells them: no double alert
     const show = previewOn();
     news.slice(0, 6).forEach((x) => void notify(show ? x.title : hidden(s, t, x), show ? x.body : "", x.id));
   }, [s, me, t]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -124,7 +124,7 @@ export function useNotices(s: State | null, me: string | null, t: Text) {
 export function usePushOut(s: State | null, me: string | null, t: Text) {
   const fresh = useFresh();
   useEffect(() => {
-    if (!s || !me) return;
+    if (!s || !me || !PUSH_ON) return;
     const other = s.players.find((p) => p.id !== me);
     const topic = other && s.push?.[other.id];
     if (!other || !topic) return;
